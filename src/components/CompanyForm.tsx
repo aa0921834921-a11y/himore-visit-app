@@ -105,16 +105,16 @@ type Form = {
 };
 
 function toForm(c: Partial<Customer> | undefined, defaultOwner: string): Form {
-  const legacyAddr = c?.addr ? undefined : c?.address;
+  const legacy = splitAddress(c?.addr ? '' : c?.address || '');
   return {
     name: c?.name || '',
     code: c?.code || '',
     taxId: c?.taxId || '',
     principal: c?.principal || '',
     phone: c?.phone || '',
-    city: c?.addr?.city || '',
-    district: c?.addr?.district || '',
-    street: c?.addr?.street || legacyAddr || '',
+    city: c?.addr?.city || legacy.city,
+    district: c?.addr?.district || legacy.district,
+    street: c?.addr?.street || legacy.street,
     website: c?.website || '',
     category: c?.category ? [c.category] : [],
     customerTypes: c?.customerTypes || [],
@@ -137,6 +137,12 @@ function toForm(c: Partial<Customer> | undefined, defaultOwner: string): Form {
  * 公司基本資料編輯(前台業務與後台主管共用):基本資訊、分類與歸屬、工廠資訊(射出機可多筆)、產線自動化程度。
  * customer 為空時新增客戶;initial 可帶入預填值(例:名片辨識結果)。
  */
+/** 舊資料只有一整串地址時,拆成縣市/區域/街道 */
+function splitAddress(a: string) {
+  const m = a.trim().match(/^(\S{2}[縣市])(\S{1,3}?[區鄉鎮市])(.*)$/);
+  return m ? { city: m[1], district: m[2], street: m[3].trim() } : { city: '', district: '', street: a.trim() };
+}
+
 export function CompanyForm({
   visible,
   customer,
@@ -207,7 +213,7 @@ function Inner({ customer, initial, onClose, onSaved, canEditOwner, title, child
     <Sheet visible onClose={onClose} title={title || (customer ? '編輯公司資料' : '新增客戶')} footer={<Button title="儲存" disabled={!f.name.trim() || taxBad || phoneBad} onPress={save} />}>
       <Section no="01" title="基本資訊" />
       <Field label="公司名稱 *" value={f.name} onChangeText={set('name')} placeholder="例:永群精密模具有限公司" />
-      <Row gap={SP.md}>
+      <Row gap={SP.md} style={{ alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
           <Field label="統一編號" value={f.taxId} onChangeText={(t) => set('taxId')(t.replace(/\D/g, '').slice(0, 8))} keyboardType="number-pad" placeholder="8 碼" error={taxBad ? '統編為 8 碼數字' : undefined} />
         </View>
@@ -215,7 +221,7 @@ function Inner({ customer, initial, onClose, onSaved, canEditOwner, title, child
           {customer ? <Field label="客戶編號" value={customer.code} editable={false} /> : <Field label="客戶編號" value={f.code} onChangeText={set('code')} placeholder="留空自動產生" />}
         </View>
       </Row>
-      <Row gap={SP.md}>
+      <Row gap={SP.md} style={{ alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
           <Field label="公司負責人" value={f.principal} onChangeText={set('principal')} />
         </View>
@@ -226,7 +232,7 @@ function Inner({ customer, initial, onClose, onSaved, canEditOwner, title, child
       <Txt size={T.small} weight="600" color={C.text2} style={{ marginBottom: 6 }}>
         地址
       </Txt>
-      <Row gap={SP.sm}>
+      <Row gap={SP.sm} style={{ alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
           <Field value={f.city} onChangeText={set('city')} placeholder="縣市" />
         </View>

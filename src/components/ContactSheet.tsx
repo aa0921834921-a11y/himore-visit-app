@@ -11,6 +11,8 @@ import { optionsOf } from '../store/options';
 import { addContact, moveContact, removeContact, updateContact } from '../store/actions';
 import type { Contact } from '../types';
 
+const selectBox = { flexDirection: 'row' as const, alignItems: 'center' as const, borderWidth: 1, borderColor: 'rgba(145,167,173,0.75)', borderRadius: R.pill, paddingHorizontal: SP.lg, height: 48, marginBottom: SP.md };
+
 const EMPTY: Omit<Contact, 'id'> = { name: '', title: '', department: '', phone: '', email: '', decisionRole: undefined, note: '' };
 
 /** 聯絡人:姓名(必填)、職稱、部門、角色、所屬公司、電話、Email、備註 */
@@ -23,6 +25,7 @@ function Inner({ customerId, contact, onClose }: { customerId: string; contact?:
   const [f, setF] = useState<Omit<Contact, 'id'>>(() => ({ ...EMPTY, ...contact, note: contact?.note || contact?.preference || '' }));
   const [companyId, setCompanyId] = useState(customerId);
   const [pick, setPick] = useState(false);
+  const [roleOpen, setRoleOpen] = useState(false);
   const set = (k: keyof Omit<Contact, 'id'>) => (t: string) => setF({ ...f, [k]: t });
   const emailBad = !!f.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim());
   const roles = optionsOf(s, 'contactRoles');
@@ -51,7 +54,14 @@ function Inner({ customerId, contact, onClose }: { customerId: string; contact?:
         title={contact ? '編輯聯絡人' : '新增聯絡人'}
         footer={
           <>
-            <Button title="儲存" disabled={!f.name.trim() || emailBad} onPress={save} />
+            <Row gap={SP.md}>
+              <View style={{ flex: 1 }}>
+                <Button title="取消" variant="secondary" onPress={onClose} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button title="儲存" disabled={!f.name.trim() || emailBad} onPress={save} />
+              </View>
+            </Row>
             {contact ? (
               <Button
                 title="刪除聯絡人"
@@ -68,7 +78,7 @@ function Inner({ customerId, contact, onClose }: { customerId: string; contact?:
         }
       >
         <Field label="姓名 *" value={f.name} onChangeText={set('name')} placeholder="請輸入姓名" />
-        <Row gap={SP.md}>
+        <Row gap={SP.md} style={{ alignItems: 'flex-start' }}>
           <View style={{ flex: 1 }}>
             <Field label="職稱" value={f.title} onChangeText={set('title')} placeholder="例:工程部主任" />
           </View>
@@ -76,22 +86,47 @@ function Inner({ customerId, contact, onClose }: { customerId: string; contact?:
             <Field label="部門" value={f.department} onChangeText={set('department')} placeholder="例:製造部" />
           </View>
         </Row>
-        <Txt size={T.small} color={C.text2} weight="600" style={{ marginBottom: 6 }}>
-          角色
-        </Txt>
-        <Row style={{ flexWrap: 'wrap', marginBottom: SP.md }} gap={6}>
-          {Array.from(new Set([...roles, ...(f.decisionRole ? [f.decisionRole] : [])])).map((r) => (
-            <Chip key={r} label={r} tone={f.decisionRole === r ? 'orange' : 'gray'} onPress={() => setF({ ...f, decisionRole: f.decisionRole === r ? undefined : r })} style={{ height: 32, paddingHorizontal: 12 }} />
-          ))}
+        <Row gap={SP.md} style={{ alignItems: 'flex-start' }}>
+          <View style={{ flex: 1 }}>
+            <Txt size={T.small} color={C.text2} weight="600" style={{ marginBottom: 6 }}>
+              角色
+            </Txt>
+            <Pressable onPress={() => setRoleOpen(!roleOpen)} style={selectBox}>
+              <Txt style={{ flex: 1 }} color={f.decisionRole ? C.text : C.text3} numberOfLines={1}>
+                {f.decisionRole || '請選擇'}
+              </Txt>
+              <Icon name="down" size={16} color={C.text2} />
+            </Pressable>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Txt size={T.small} color={C.text2} weight="600" style={{ marginBottom: 6 }}>
+              所屬公司
+            </Txt>
+            <Pressable onPress={() => setPick(true)} style={selectBox}>
+              <Txt style={{ flex: 1 }} numberOfLines={1}>
+                {customerById(s, companyId)?.name || '選擇公司'}
+              </Txt>
+              <Icon name="search" size={16} color={C.text2} />
+            </Pressable>
+          </View>
         </Row>
-        <Txt size={T.small} color={C.text2} weight="600" style={{ marginBottom: 6 }}>
-          所屬公司
-        </Txt>
-        <Pressable onPress={() => setPick(true)} style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: R.pill, paddingHorizontal: SP.lg, height: 48, marginBottom: SP.md }}>
-          <Txt style={{ flex: 1 }}>{customerById(s, companyId)?.name || '選擇公司'}</Txt>
-          <Icon name="down" size={16} color={C.text2} />
-        </Pressable>
-        <Row gap={SP.md}>
+        {roleOpen ? (
+          <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.md, marginTop: -SP.sm, marginBottom: SP.md, overflow: 'hidden' }}>
+            {['', ...Array.from(new Set([...roles, ...(f.decisionRole ? [f.decisionRole] : [])]))].map((r) => (
+              <Pressable
+                key={r || 'none'}
+                onPress={() => {
+                  setF({ ...f, decisionRole: r || undefined });
+                  setRoleOpen(false);
+                }}
+                style={{ paddingHorizontal: SP.lg, paddingVertical: 12, backgroundColor: (f.decisionRole || '') === r ? 'rgba(0,209,193,0.12)' : 'transparent', borderTopWidth: r ? 1 : 0, borderTopColor: C.line }}
+              >
+                <Txt color={r ? C.text : C.text3}>{r || '(不指定)'}</Txt>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        <Row gap={SP.md} style={{ alignItems: 'flex-start' }}>
           <View style={{ flex: 1 }}>
             <Field label="電話" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="0912-345-678" />
           </View>

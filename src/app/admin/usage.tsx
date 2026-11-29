@@ -180,7 +180,7 @@ export default function AdminUsage() {
             { key: 'n', title: '姓名', render: (r) => r.name },
             { key: 'a', title: '帳號', width: 100, render: (r) => r.account },
             { key: 't', title: '組別', width: 110, render: (r) => r.team || '—' },
-            { key: 'r', title: '角色', width: 90, render: (r) => <Chip label={r.role === 'admin' ? '管理者' : '業務'} tone={r.role === 'admin' ? 'orange' : 'teal'} /> },
+            { key: 'r', title: '角色', width: 90, badge: true, render: (r) => <Chip label={r.role === 'admin' ? '管理者' : '業務'} tone={r.role === 'admin' ? 'orange' : 'teal'} /> },
             { key: 's', title: '啟用', width: 80, render: (r) => <Toggle value={r.active} onChange={(v) => upsertUser({ ...r, active: v })} disabled={r.id === s.sessionUserId} /> },
             { key: 'd', title: '建立日', width: 110, render: (r) => fmtDate(r.createdAt) },
           ]}

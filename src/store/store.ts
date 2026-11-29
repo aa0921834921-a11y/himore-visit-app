@@ -24,13 +24,43 @@ function scheduleSave() {
   }, 250);
 }
 
+/**
+ * 舊版資料升級:App 改版後,舊裝置裡的資料不會自動有新內容。
+ * 這裡補上新版示範資料中「舊資料沒有的」部分(新題目、新題組、示範客戶的新欄位),不覆蓋使用者改過的內容。
+ */
+function upgrade(st: AppState): AppState {
+  const seed = buildSeed();
+  const qIds = new Set(st.questions.map((q) => q.id));
+  const questions = [...st.questions, ...seed.questions.filter((q) => !qIds.has(q.id))].map((q) => {
+    const sq = seed.questions.find((x) => x.id === q.id);
+    return sq && !q.hint && sq.hint ? { ...q, hint: sq.hint } : q;
+  });
+  const setIds = new Set(st.questionSets.map((x) => x.id));
+  const newSets = seed.questionSets.filter((x) => !setIds.has(x.id));
+  const hasDefault = st.questionSets.some((x) => x.defaultFirstVisit);
+  const questionSets = [...(hasDefault ? st.questionSets : st.questionSets.map((x) => ({ ...x, defaultFirstVisit: false }))), ...newSets.map((x) => (hasDefault ? { ...x, defaultFirstVisit: false } : x))];
+  const customers = st.customers.map((c) => {
+    const sc = seed.customers.find((x) => x.id === c.id);
+    if (!sc) return c;
+    const filled = { ...c } as Record<string, unknown>;
+    for (const [k, v] of Object.entries(sc)) {
+      const cur = filled[k];
+      if (k === 'contacts' || k === 'id') continue;
+      if (cur === undefined || cur === '' || (Array.isArray(cur) && cur.length === 0)) filled[k] = v;
+    }
+    if (filled.addr && filled.address) delete filled.address;
+    return filled as unknown as typeof c;
+  });
+  return { ...st, questions, questionSets, customers };
+}
+
 export async function hydrate(): Promise<void> {
   if (hydrated) return;
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AppState;
-      state = { ...buildSeed(), ...parsed, settings: { ...DEFAULT_SETTINGS, ...parsed.settings } };
+      state = upgrade({ ...buildSeed(), ...parsed, settings: { ...DEFAULT_SETTINGS, ...parsed.settings } });
     } else {
       state = buildSeed();
       scheduleSave();

@@ -114,11 +114,11 @@ export default function AdminVisits() {
         onRowPress={(r) => router.push(`/admin/review/${r.id}`)}
         cols={[
           { key: 'code', title: '拜訪編號', width: 130, render: (r) => r.code },
-          { key: 'c', title: '客戶', render: (r) => customerById(s, r.customerId)?.name || '未指定' },
+          { key: 'c', title: '客戶', primary: true, render: (r) => customerById(s, r.customerId)?.name || '未指定' },
           { key: 'u', title: '業務', width: 90, render: (r) => userById(s, r.salesId)?.name || '—' },
           { key: 'd', title: '日期', width: 80, render: (r) => fmtShortDate(r.visitAt) },
           { key: 'k', title: '類別', width: 70, render: (r) => (r.ai ? <Chip label={visitKindOf(r) === 'effective' ? '有效' : '一般'} tone={visitKindOf(r) === 'effective' ? 'teal' : 'yellow'} /> : '—') },
-          { key: 's', title: '狀態', width: 110, render: (r) => <Chip label={VISIT_STATUS_LABEL[r.status]} tone={r.status === 'confirmed' ? 'teal' : r.status === 'failed' ? 'red' : 'yellow'} /> },
+          { key: 's', title: '狀態', width: 110, badge: true, render: (r) => <Chip label={VISIT_STATUS_LABEL[r.status]} tone={r.status === 'confirmed' ? 'teal' : r.status === 'failed' ? 'red' : 'yellow'} /> },
           {
             key: 'm',
             title: '未蒐集',

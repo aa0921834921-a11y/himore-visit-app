@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Button, Chip, Field, IconButton, Row, Txt } from './ui';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Button, Chip, Field, Icon, IconButton, Row, SearchField, Txt } from './ui';
 import { Sheet } from './Sheet';
 import { C, R, SP, T } from '../theme';
 import { useAppState } from '../store/store';
@@ -10,7 +10,10 @@ import { addCustomer, updateCustomer } from '../store/actions';
 import { uid } from '../lib/util';
 import type { AutomationLevel, Customer, Machine, OptionKey } from '../types';
 
-/** 選項晶片:多選或單選,可加入清單外的值 */
+/**
+ * 選項欄位:平常只佔一行、顯示已選的值;點開才從下方滑出選單(可搜尋、勾選,清單沒有的可直接新增)。
+ * 單選選了就關閉;多選勾完按「完成」。
+ */
 export function ChipSelect({
   label,
   hint,
@@ -28,53 +31,84 @@ export function ChipSelect({
   single?: boolean;
   allowCustom?: boolean;
 }) {
-  const [custom, setCustom] = useState('');
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
   const all = Array.from(new Set([...options, ...value]));
+  const kw = q.trim();
+  const shown = kw ? all.filter((o) => o.toLowerCase().includes(kw.toLowerCase())) : all;
+  const canAdd = allowCustom && !!kw && !all.some((o) => o === kw);
+  const close = () => {
+    setOpen(false);
+    setQ('');
+  };
+  const toggle = (o: string) => {
+    if (single) {
+      onChange(value[0] === o ? [] : [o]);
+      close();
+    } else onChange(value.includes(o) ? value.filter((x) => x !== o) : [...value, o]);
+  };
   return (
-    <View style={{ marginBottom: SP.md }}>
-      <Txt size={T.small} weight="600" color={C.text2} style={{ marginBottom: 6 }}>
-        {label}
-        {hint ? (
-          <Txt size={T.tiny + 1} color={C.text3}>
-            {'  '}
-            {hint}
+    <>
+      <Pressable onPress={() => setOpen(true)} style={({ pressed }) => [styles.selRow, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`${label}:${value.join('、') || '未選擇'}`}>
+        <Txt size={T.small} weight="600" color={C.text2} style={{ width: 96 }}>
+          {label}
+        </Txt>
+        <Txt style={{ flex: 1, textAlign: 'right' }} color={value.length ? C.text : C.text3} numberOfLines={2}>
+          {value.length ? value.join('、') : '請選擇'}
+        </Txt>
+        <Icon name="back" size={14} color={C.text3} style={{ marginLeft: 6, transform: [{ rotate: '180deg' }] }} />
+      </Pressable>
+      <Sheet visible={open} onClose={close} title={label} footer={single ? undefined : <Button title={value.length ? `完成(已選 ${value.length} 項)` : '完成'} onPress={close} />}>
+        {hint || !single ? (
+          <Txt size={T.tiny + 1} color={C.text3} style={{ marginBottom: SP.sm }}>
+            {single ? '單選' : '可複選'}
+            {allowCustom ? ',清單沒有的可在搜尋框輸入後新增' : ''}
           </Txt>
         ) : null}
-      </Txt>
-      <Row style={{ flexWrap: 'wrap' }} gap={6}>
-        {all.map((o) => {
+        {all.length > 8 || allowCustom ? <SearchField value={q} onChangeText={setQ} placeholder={allowCustom ? '搜尋或輸入新的名稱' : '搜尋'} style={{ marginBottom: SP.md }} /> : null}
+        {canAdd ? (
+          <Pressable
+            onPress={() => {
+              onChange(single ? [kw] : [...value, kw]);
+              setQ('');
+              if (single) close();
+            }}
+            style={[styles.opt, { borderColor: C.teal }]}
+          >
+            <Txt color={C.teal} weight="700">
+              + 新增「{kw}」
+            </Txt>
+          </Pressable>
+        ) : null}
+        {shown.map((o) => {
           const on = value.includes(o);
           return (
-            <Chip
-              key={o}
-              label={on && !single ? `✓ ${o}` : o}
-              tone={on ? 'orange' : 'gray'}
-              onPress={() => onChange(single ? (on ? [] : [o]) : on ? value.filter((x) => x !== o) : [...value, o])}
-              style={{ height: 32, paddingHorizontal: 12 }}
-            />
+            <Pressable key={o} onPress={() => toggle(o)} style={[styles.opt, on && styles.optOn]} accessibilityRole={single ? 'radio' : 'checkbox'} accessibilityState={{ checked: on }}>
+              <Txt style={{ flex: 1 }} weight={on ? '700' : '400'} color={on ? C.orange : C.text}>
+                {o}
+              </Txt>
+              {on ? <Icon name="check" size={16} color={C.orange} /> : null}
+            </Pressable>
           );
         })}
-      </Row>
-      {allowCustom ? (
-        <Row style={{ marginTop: SP.sm }} gap={SP.sm}>
-          <View style={{ flex: 1 }}>
-            <Field value={custom} onChangeText={setCustom} placeholder="清單沒有的,在這裡輸入" style={{ marginBottom: 0 }} />
-          </View>
+        {!shown.length && !canAdd ? (
+          <Txt size={T.small} color={C.text3} style={{ paddingVertical: SP.md, textAlign: 'center' }}>
+            沒有符合的選項
+          </Txt>
+        ) : null}
+        {single && value.length ? (
           <Button
-            title="加入"
+            title="清除選擇"
+            variant="ghost"
             small
-            full={false}
-            variant="secondary"
-            disabled={!custom.trim()}
             onPress={() => {
-              const t = custom.trim();
-              if (!value.includes(t)) onChange(single ? [t] : [...value, t]);
-              setCustom('');
+              onChange([]);
+              close();
             }}
           />
-        </Row>
-      ) : null}
-    </View>
+        ) : null}
+      </Sheet>
+    </>
   );
 }
 
@@ -163,13 +197,36 @@ export function CompanyForm({
   children?: React.ReactNode;
 }) {
   if (!visible) return null;
-  return <Inner key={customer?.id || 'new'} customer={customer} initial={initial} onClose={onClose} onSaved={onSaved} canEditOwner={canEditOwner} title={title}>{children}</Inner>;
+  return (
+    <Inner key={customer?.id || 'new'} customer={customer} initial={initial} onClose={onClose} onSaved={onSaved} canEditOwner={canEditOwner} title={title}>
+      {children}
+    </Inner>
+  );
 }
 
-function Inner({ customer, initial, onClose, onSaved, canEditOwner, title, children }: { customer?: Customer; initial?: Partial<Customer>; onClose: () => void; onSaved?: (c: Customer) => void; canEditOwner?: boolean; title?: string; children?: React.ReactNode }) {
+function Inner({
+  customer,
+  initial,
+  onClose,
+  onSaved,
+  canEditOwner,
+  title,
+  children,
+}: {
+  customer?: Customer;
+  initial?: Partial<Customer>;
+  onClose: () => void;
+  onSaved?: (c: Customer) => void;
+  canEditOwner?: boolean;
+  title?: string;
+  children?: React.ReactNode;
+}) {
   const s = useAppState();
   const [f, setF] = useState<Form>(() => toForm(customer || initial, initial?.ownerId || salesUsers(s)[0]?.id || ''));
-  const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+  const set =
+    <K extends keyof Form>(k: K) =>
+    (v: Form[K]) =>
+      setF((x) => ({ ...x, [k]: v }));
   const taxBad = !!f.taxId.trim() && !/^\d{8}$/.test(f.taxId.trim());
   const phoneBad = !!f.phone.trim() && !/^[\d()\-+#\s]{6,}$/.test(f.phone.trim());
   const opt = (k: OptionKey) => optionsOf(s, k);
@@ -180,7 +237,14 @@ function Inner({ customer, initial, onClose, onSaved, canEditOwner, title, child
       taxId: f.taxId.trim() || undefined,
       principal: f.principal.trim() || undefined,
       phone: f.phone.trim() || undefined,
-      addr: f.city || f.district || f.street ? { city: f.city.trim() || undefined, district: f.district.trim() || undefined, street: f.street.trim() || undefined } : undefined,
+      addr:
+        f.city || f.district || f.street
+          ? {
+              city: f.city.trim() || undefined,
+              district: f.district.trim() || undefined,
+              street: f.street.trim() || undefined,
+            }
+          : undefined,
       address: undefined,
       website: f.website.trim() || undefined,
       category: f.category[0],
@@ -195,13 +259,24 @@ function Inner({ customer, initial, onClose, onSaved, canEditOwner, title, child
       evaluatingSeries: f.evaluatingSeries.trim() || undefined,
       ownerId: f.ownerId,
       machines: f.machines.filter((m) => m.brand || m.tonnage || m.qty),
-      automation: f.level.length || f.processes.length || f.processOther ? { level: f.level[0] as AutomationLevel | undefined, processes: f.processes, other: f.processOther.trim() || undefined } : undefined,
+      automation:
+        f.level.length || f.processes.length || f.processOther
+          ? {
+              level: f.level[0] as AutomationLevel | undefined,
+              processes: f.processes,
+              other: f.processOther.trim() || undefined,
+            }
+          : undefined,
     };
     if (customer) {
       updateCustomer(customer.id, data);
       onSaved?.({ ...customer, ...data });
     } else {
-      const c = addCustomer({ ...data, code: f.code.trim() || undefined, contacts: initial?.contacts || [] });
+      const c = addCustomer({
+        ...data,
+        code: f.code.trim() || undefined,
+        contacts: initial?.contacts || [],
+      });
       onSaved?.(c);
     }
     onClose();
@@ -217,9 +292,7 @@ function Inner({ customer, initial, onClose, onSaved, canEditOwner, title, child
         <View style={{ flex: 1 }}>
           <Field label="統一編號" value={f.taxId} onChangeText={(t) => set('taxId')(t.replace(/\D/g, '').slice(0, 8))} keyboardType="number-pad" placeholder="8 碼" error={taxBad ? '統編為 8 碼數字' : undefined} />
         </View>
-        <View style={{ flex: 1 }}>
-          {customer ? <Field label="客戶編號" value={customer.code} editable={false} /> : <Field label="客戶編號" value={f.code} onChangeText={set('code')} placeholder="留空自動產生" />}
-        </View>
+        <View style={{ flex: 1 }}>{customer ? <Field label="客戶編號" value={customer.code} editable={false} /> : <Field label="客戶編號" value={f.code} onChangeText={set('code')} placeholder="留空自動產生" />}</View>
       </Row>
       <Row gap={SP.md} style={{ alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
@@ -244,24 +317,28 @@ function Inner({ customer, initial, onClose, onSaved, canEditOwner, title, child
       <Field label="網址" value={f.website} onChangeText={set('website')} autoCapitalize="none" keyboardType="url" placeholder="https://" />
 
       <Section no="02" title="分類與歸屬" />
-      <ChipSelect label="客戶狀態" options={optionsOf(s, 'categories')} value={f.category} onChange={set('category')} single />
-      <ChipSelect label="客戶類型" options={opt('customerTypes')} value={f.customerTypes} onChange={set('customerTypes')} />
-      <ChipSelect label="所屬產業" hint="可複選" options={optionsOf(s, 'industries')} value={f.industries} onChange={set('industries')} allowCustom />
-      <ChipSelect label="射出產品" hint="可複選" options={opt('products')} value={f.products} onChange={set('products')} allowCustom />
-      <ChipSelect label={OPTION_META.identities.label} options={opt('identities')} value={f.identities} onChange={set('identities')} />
-      <ChipSelect label={OPTION_META.moldInjection.label} options={opt('moldInjection')} value={f.moldInjection} onChange={set('moldInjection')} />
-      <ChipSelect label="產品應用市場" options={opt('markets')} value={f.markets} onChange={set('markets')} allowCustom />
-      <ChipSelect label="員工規模" options={opt('employeeScales')} value={f.employeeScale} onChange={set('employeeScale')} single />
+      <View style={styles.group}>
+        <View style={styles.groupInner}>
+          <ChipSelect label="客戶狀態" options={optionsOf(s, 'categories')} value={f.category} onChange={set('category')} single />
+          <ChipSelect label="客戶類型" options={opt('customerTypes')} value={f.customerTypes} onChange={set('customerTypes')} />
+          <ChipSelect label="所屬產業" hint="可複選" options={optionsOf(s, 'industries')} value={f.industries} onChange={set('industries')} allowCustom />
+          <ChipSelect label="射出產品" hint="可複選" options={opt('products')} value={f.products} onChange={set('products')} allowCustom />
+          <ChipSelect label={OPTION_META.identities.label} options={opt('identities')} value={f.identities} onChange={set('identities')} />
+          <ChipSelect label={OPTION_META.moldInjection.label} options={opt('moldInjection')} value={f.moldInjection} onChange={set('moldInjection')} />
+          <ChipSelect label="產品應用市場" options={opt('markets')} value={f.markets} onChange={set('markets')} allowCustom />
+          <ChipSelect label="員工規模" options={opt('employeeScales')} value={f.employeeScale} onChange={set('employeeScale')} single />
+          {canEditOwner ? (
+            <ChipSelect
+              label="負責業務"
+              options={salesUsers(s).map((u) => u.name)}
+              value={[salesUsers(s).find((u) => u.id === f.ownerId)?.name || ''].filter(Boolean)}
+              onChange={(v) => set('ownerId')(salesUsers(s).find((u) => u.name === v[0])?.id || f.ownerId)}
+              single
+            />
+          ) : null}
+        </View>
+      </View>
       <Field label="評估系列" value={f.evaluatingSeries} onChangeText={set('evaluatingSeries')} placeholder="例:GT 系列" />
-      {canEditOwner ? (
-        <ChipSelect
-          label="負責業務"
-          options={salesUsers(s).map((u) => u.name)}
-          value={[salesUsers(s).find((u) => u.id === f.ownerId)?.name || ''].filter(Boolean)}
-          onChange={(v) => set('ownerId')(salesUsers(s).find((u) => u.name === v[0])?.id || f.ownerId)}
-          single
-        />
-      ) : null}
 
       <Section no="03" title="工廠資訊" />
       <Txt size={T.tiny + 1} color={C.text3} style={{ marginBottom: SP.sm }}>
@@ -285,10 +362,30 @@ function Inner({ customer, initial, onClose, onSaved, canEditOwner, title, child
               <Field label="廠牌" value={m.brand || ''} onChangeText={(t) => setMachine(m.id, { brand: t || undefined })} style={{ marginBottom: 0 }} />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label="噸數" value={m.tonnage || ''} onChangeText={(t) => setMachine(m.id, { tonnage: t.replace(/[^\d.]/g, '') || undefined })} keyboardType="number-pad" style={{ marginBottom: 0 }} />
+              <Field
+                label="噸數"
+                value={m.tonnage || ''}
+                onChangeText={(t) =>
+                  setMachine(m.id, {
+                    tonnage: t.replace(/[^\d.]/g, '') || undefined,
+                  })
+                }
+                keyboardType="number-pad"
+                style={{ marginBottom: 0 }}
+              />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label="數量" value={m.qty ? String(m.qty) : ''} onChangeText={(t) => setMachine(m.id, { qty: Number(t.replace(/\D/g, '')) || undefined })} keyboardType="number-pad" style={{ marginBottom: 0 }} />
+              <Field
+                label="數量"
+                value={m.qty ? String(m.qty) : ''}
+                onChangeText={(t) =>
+                  setMachine(m.id, {
+                    qty: Number(t.replace(/\D/g, '')) || undefined,
+                  })
+                }
+                keyboardType="number-pad"
+                style={{ marginBottom: 0 }}
+              />
             </View>
           </Row>
         </View>
@@ -296,8 +393,12 @@ function Inner({ customer, initial, onClose, onSaved, canEditOwner, title, child
       <Button title="+新增射出機" small variant="secondary" onPress={() => set('machines')([...f.machines, { id: uid('m') }])} style={{ marginBottom: SP.md }} />
 
       <Section no="04" title="產線自動化程度" />
-      <ChipSelect label="自動化程度" options={[...AUTOMATION_LEVELS]} value={f.level} onChange={set('level')} single />
-      <ChipSelect label="已自動化製程" hint="可複選" options={opt('automationProcesses')} value={f.processes} onChange={set('processes')} />
+      <View style={styles.group}>
+        <View style={styles.groupInner}>
+          <ChipSelect label="自動化程度" options={[...AUTOMATION_LEVELS]} value={f.level} onChange={set('level')} single />
+          <ChipSelect label="已自動化製程" hint="可複選" options={opt('automationProcesses')} value={f.processes} onChange={set('processes')} />
+        </View>
+      </View>
       <Field label="其他製程" value={f.processOther} onChangeText={set('processOther')} placeholder="請輸入" />
 
       {children}
@@ -321,6 +422,48 @@ function Section({ no, title }: { no: string; title: string }) {
 }
 
 const styles = StyleSheet.create({
-  no: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: C.tealLine, alignItems: 'center', justifyContent: 'center' },
-  machine: { borderWidth: 1, borderColor: C.line, borderRadius: R.md, padding: SP.md, marginBottom: SP.sm },
+  no: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: C.tealLine,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  machine: {
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: R.md,
+    padding: SP.md,
+    marginBottom: SP.sm,
+  },
+  group: {
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: R.md,
+    paddingHorizontal: SP.md,
+    marginBottom: SP.md,
+    overflow: 'hidden',
+  },
+  groupInner: { marginBottom: -1 },
+  selRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 52,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C.line,
+  },
+  opt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    paddingHorizontal: SP.md,
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: R.md,
+    marginBottom: 6,
+  },
+  optOn: { borderColor: C.orange, backgroundColor: 'rgba(255,122,0,0.10)' },
 });

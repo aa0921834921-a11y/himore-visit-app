@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
-import { AdminTable, PageTitle, Pager } from '../../components/admin';
+import { AdminTable, PageTitle, Pager, useNarrow } from '../../components/admin';
+import { Sheet } from '../../components/Sheet';
 import { Button, Chip, Row, SearchField, Txt } from '../../components/ui';
 import { ContactRow, ContactSheet } from '../../components/ContactSheet';
 import { CompanyForm } from '../../components/CompanyForm';
@@ -20,12 +21,39 @@ import type { Contact, Customer } from '../../types';
 const PAGE = 10;
 
 /** 匯入/匯出共用欄位(公司基本資料、分類與歸屬、聯絡人) */
-const CSV_HEADER = ['公司名稱', '統編', '公司負責人', '公司電話', '縣市', '區域', '街道門號', '網址', '客戶狀態', '客戶類型', '所屬產業', '射出產品', '負責業務', '聯絡人', '職稱', '部門', '角色', '電話', 'E-MAIL', '備註'];
-const split = (x: string) => x.split(/[、,,/;;|]/).map((y) => y.trim()).filter(Boolean);
+const CSV_HEADER = [
+  '公司名稱',
+  '統編',
+  '公司負責人',
+  '公司電話',
+  '縣市',
+  '區域',
+  '街道門號',
+  '網址',
+  '客戶狀態',
+  '客戶類型',
+  '所屬產業',
+  '射出產品',
+  '負責業務',
+  '聯絡人',
+  '職稱',
+  '部門',
+  '角色',
+  '電話',
+  'E-MAIL',
+  '備註',
+];
+const split = (x: string) =>
+  x
+    .split(/[、,,/;;|]/)
+    .map((y) => y.trim())
+    .filter(Boolean);
 
 // B1 客戶管理:公司基本資料、分類與歸屬、工廠資訊、自動化程度、聯絡人;拍名片建立;匯入/匯出 CSV
 export default function AdminCustomers() {
   const s = useAppState();
+  const narrow = useNarrow();
+  const [more, setMore] = useState(false);
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('全部');
   const [page, setPage] = useState(1);
@@ -152,6 +180,37 @@ export default function AdminCustomers() {
     saveCsv('客戶資料.csv', toCsv([CSV_HEADER, ...out]));
   };
 
+  const downloadTemplate = () =>
+    saveCsv(
+      '客戶匯入範本.csv',
+      toCsv([
+        CSV_HEADER,
+        [
+          '範例塑膠有限公司',
+          '12345678',
+          '王大同',
+          '04-2350-0000',
+          '台中市',
+          '西屯區',
+          '工業一路 1 號',
+          'https://example.com',
+          '潛在客戶',
+          '直接客戶',
+          '塑膠射出成型、家電零件',
+          '家電零件',
+          '王大明',
+          '陳志明',
+          '採購經理',
+          '採購部',
+          '採購窗口',
+          '0912-345-678',
+          'chen@example.com',
+          '偏好 Email 聯繫',
+        ],
+        ['範例塑膠有限公司', '', '', '', '', '', '', '', '', '', '', '', '', '林廠長', '廠長', '製造部', '決策者', '', '', ''],
+      ]),
+    );
+
   return (
     <View>
       <PageTitle
@@ -159,28 +218,49 @@ export default function AdminCustomers() {
         right={
           <>
             <Button title="+新增客戶" small full={false} onPress={() => setEditId('new')} />
-            <Button title="拍名片建立" small full={false} variant="secondary" icon="photo" onPress={() => setCard(true)} />
-            <Button title="匯入 CSV" small full={false} variant="secondary" icon="upload" onPress={doImport} />
-            <Button title="匯出 CSV" small full={false} variant="secondary" icon="download" onPress={doExport} />
-            <Button
-              title="下載匯入範本"
-              small
-              full={false}
-              variant="ghost"
-              onPress={() =>
-                saveCsv(
-                  '客戶匯入範本.csv',
-                  toCsv([
-                    CSV_HEADER,
-                    ['範例塑膠有限公司', '12345678', '王大同', '04-2350-0000', '台中市', '西屯區', '工業一路 1 號', 'https://example.com', '潛在客戶', '直接客戶', '塑膠射出成型、家電零件', '家電零件', '王大明', '陳志明', '採購經理', '採購部', '採購窗口', '0912-345-678', 'chen@example.com', '偏好 Email 聯繫'],
-                    ['範例塑膠有限公司', '', '', '', '', '', '', '', '', '', '', '', '', '林廠長', '廠長', '製造部', '決策者', '', '', ''],
-                  ]),
-                )
-              }
-            />
+            <Button title={narrow ? '拍名片' : '拍名片建立'} small full={false} variant="secondary" icon="photo" onPress={() => setCard(true)} />
+            {narrow ? (
+              <Button title="更多" small full={false} variant="ghost" onPress={() => setMore(true)} />
+            ) : (
+              <>
+                <Button title="匯入 CSV" small full={false} variant="secondary" icon="upload" onPress={doImport} />
+                <Button title="匯出 CSV" small full={false} variant="secondary" icon="download" onPress={doExport} />
+                <Button title="下載匯入範本" small full={false} variant="ghost" onPress={downloadTemplate} />
+              </>
+            )}
           </>
         }
       />
+      <Sheet visible={more} onClose={() => setMore(false)} title="更多功能">
+        <View style={{ gap: SP.sm }}>
+          <Button
+            title="匯入 CSV"
+            variant="secondary"
+            icon="upload"
+            onPress={() => {
+              setMore(false);
+              doImport();
+            }}
+          />
+          <Button
+            title="匯出 CSV"
+            variant="secondary"
+            icon="download"
+            onPress={() => {
+              setMore(false);
+              doExport();
+            }}
+          />
+          <Button
+            title="下載匯入範本"
+            variant="ghost"
+            onPress={() => {
+              setMore(false);
+              downloadTemplate();
+            }}
+          />
+        </View>
+      </Sheet>
       <Row style={{ flexWrap: 'wrap', marginBottom: SP.md }} gap={SP.md}>
         <SearchField
           value={q}
@@ -192,7 +272,7 @@ export default function AdminCustomers() {
           style={{ flex: 1, minWidth: 240, maxWidth: 460 }}
         />
       </Row>
-      <Row style={{ flexWrap: 'wrap', marginBottom: SP.md }}>
+      <ScrollView horizontal={narrow} showsHorizontalScrollIndicator={false} style={{ marginBottom: SP.md, flexGrow: 0 }} contentContainerStyle={{ flexDirection: 'row', flexWrap: narrow ? 'nowrap' : 'wrap', gap: 8 }}>
         {['全部', ...categories].map((x) => (
           <Chip
             key={x}
@@ -205,7 +285,7 @@ export default function AdminCustomers() {
             style={{ height: 30, paddingHorizontal: 12 }}
           />
         ))}
-      </Row>
+      </ScrollView>
       <AdminTable
         rows={rows}
         keyOf={(r) => r.id}
@@ -213,9 +293,16 @@ export default function AdminCustomers() {
         minWidth={900}
         cols={[
           { key: 'name', title: '公司名稱', render: (r) => r.name },
-          { key: 'code', title: '客戶編號', width: 100, render: (r) => <Chip label={r.code} tone="yellow" /> },
-          { key: 'cat', title: '狀態/類型', width: 130, render: (r) => [r.category, ...(r.customerTypes || [])].filter(Boolean).join('・') || '—' },
-          { key: 'ind', title: '產業/射出產品', render: (r) => [...industriesOf(r), ...(r.products || [])].join('、') || '—' },
+          { key: 'code', title: '客戶編號', width: 100, render: (r) => (narrow ? r.code : <Chip label={r.code} tone="yellow" />) },
+          {
+            key: 'cat',
+            title: '狀態/類型',
+            width: 130,
+            badge: true,
+            render: (r) => (narrow ? r.category ? <Chip label={r.category} tone={r.category === '重點客戶' ? 'orange' : 'teal'} /> : null : [r.category, ...(r.customerTypes || [])].filter(Boolean).join('・') || '—'),
+          },
+          ...(narrow ? [{ key: 'ctype', title: '客戶類型', render: (r: Customer) => (r.customerTypes || []).join('、') || '—' }] : []),
+          { key: 'ind', title: '產業/射出產品', render: (r) => Array.from(new Set([...industriesOf(r), ...(r.products || [])])).join('、') || '—' },
           { key: 'mc', title: '射出機', width: 150, render: (r) => machinesText(r) || '—' },
           { key: 'owner', title: '負責業務', width: 84, render: (r) => userById(s, r.ownerId)?.name || '未指派' },
           { key: 'ct', title: '聯絡人', width: 64, render: (r) => `${r.contacts.length} 位` },

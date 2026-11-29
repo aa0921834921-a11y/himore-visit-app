@@ -19,6 +19,7 @@ import {
   Txt,
 } from "../../components/ui";
 import { CustomerPicker } from "../../components/Pickers";
+import { BusinessCardFlow } from "../../components/BusinessCard";
 import { Sheet } from "../../components/Sheet";
 import { confirmDialog } from "../../components/Dialog";
 import { C, R, SP, T } from "../../theme";
@@ -29,6 +30,7 @@ import {
   customerVisitType,
   scheduleById,
   setById,
+  suggestedSetId,
   todaySchedules,
   visitById,
 } from "../../store/selectors";
@@ -81,6 +83,7 @@ export default function StartRecord() {
   const [source, setSource] = useState<Method>("dictation");
   const [pickCustomer, setPickCustomer] = useState(false);
   const [pickSet, setPickSet] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
 
   const sch = scheduleById(s, scheduleId);
   const todays = useMemo(
@@ -227,6 +230,21 @@ export default function StartRecord() {
               </Txt>
               {!sch ? <Icon name="down" size={18} color={C.text2} /> : null}
             </Pressable>
+            {!sch && !customer ? (
+              // 初次拜訪的新客戶:現場拍名片,自動建立客戶並帶入這次拜訪
+              <Pressable onPress={() => setCardOpen(true)} style={styles.cardBtn} accessibilityRole="button" accessibilityLabel="拍名片建立新客戶">
+                <Icon name="photo" size={20} color={C.teal} />
+                <View style={{ flex: 1 }}>
+                  <Txt weight="700" color={C.teal}>
+                    拍名片建立新客戶
+                  </Txt>
+                  <Txt size={T.tiny + 1} color={C.text2}>
+                    初次拜訪適用:AI 讀出公司與聯絡人,建立後自動帶入
+                  </Txt>
+                </View>
+                <Icon name="right" size={16} color={C.teal} />
+              </Pressable>
+            ) : null}
             <KeyValue k="拜訪類型" v={visitType} />
             <Pressable disabled={!!sch} onPress={() => setPickSet(true)}>
               <KeyValue
@@ -304,12 +322,23 @@ export default function StartRecord() {
         </>
       )}
 
+      <BusinessCardFlow
+        visible={cardOpen}
+        onClose={() => setCardOpen(false)}
+        onDone={(c) => {
+          setCustomerId(c.id);
+          // 新客戶=初次拜訪,沒選題組時自動帶入初訪預設題組(Q1–Q6)
+          if (!questionSetId) setQuestionSetId(suggestedSetId(s, c.id, "初次"));
+          setCardOpen(false);
+        }}
+      />
       <CustomerPicker
         visible={pickCustomer}
         selectedId={customerId}
         onClose={() => setPickCustomer(false)}
         onPick={(c) => {
           setCustomerId(c.id);
+          if (!questionSetId) setQuestionSetId(suggestedSetId(s, c.id, customerVisitType(s, c.id)));
           setPickCustomer(false);
         }}
       />
@@ -355,6 +384,20 @@ export default function StartRecord() {
 }
 
 const styles = StyleSheet.create({
+  cardBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SP.md,
+    marginTop: SP.xs,
+    marginBottom: SP.sm,
+    paddingVertical: SP.md,
+    paddingHorizontal: SP.md,
+    borderRadius: R.md,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: C.tealLine,
+    backgroundColor: C.tealDim,
+  },
   pick: {
     flexDirection: "row",
     alignItems: "center",

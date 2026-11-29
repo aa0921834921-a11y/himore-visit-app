@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Image,
   ImageSourcePropType,
@@ -11,112 +11,122 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { NAV } from "../assets";
 import { C, MAX_PHONE_WIDTH, T } from "../theme";
-import { Icon, Txt } from "./ui";
+import { Txt } from "./ui";
 import { useAppState } from "../store/store";
 import { currentUser, pendingConfirmVisits } from "../store/selectors";
 
-// 底部導覽(A-05 底板、A-06 未選取、A-07 選取、A-08/A-09 中央記錄按鈕):首頁|客戶|記錄|待確認|我的(五格,記錄按鈕置中)
+// 底部導覽:首頁|客戶|記錄|待確認|我的
+// 懸浮膠囊造型(玻璃質感+青色發光邊),中間拱起放記錄按鈕;選取中的分頁有橘色半透明光板和底部亮條。
+// 底板是設計圖切成 5 段拼起來:左右兩端和中間拱起固定大小,兩段直的部分隨螢幕寬度伸縮,所以不會變形。
 
 type TabBarProps = {
   state: { index: number; routes: { key: string; name: string }[] };
   navigateToTab: (routeKey: string) => void;
 };
 
-const TABS: Record<
-  string,
-  { label: string; on: ImageSourcePropType; off: ImageSourcePropType }
-> = {
-  home: { label: "首頁", on: NAV.homeOn, off: NAV.homeOff },
-  customers: { label: "客戶", on: NAV.customersOn, off: NAV.customersOff },
-  me: { label: "我的", on: NAV.meOn, off: NAV.meOff },
+const TABS: Record<string, { label: string; on: ImageSourcePropType; off: ImageSourcePropType; slot: number }> = {
+  home: { label: "首頁", on: NAV.homeOn, off: NAV.homeOff, slot: 0 },
+  customers: { label: "客戶", on: NAV.customersOn, off: NAV.customersOff, slot: 1 },
+  me: { label: "我的", on: NAV.meOn, off: NAV.meOff, slot: 4 },
 };
+
+// 底板圖的尺寸(pt,由 @3x 切圖換算)
+const BAR_H = 268 / 3; // 整張高度(含上方拱起與下方青色反光)
+const BODY_TOP = 16.2; // 膠囊本體上緣
+const BODY_H = 62; // 膠囊本體高度
+const CAP_L = 213 / 3;
+const CAP_R = 214 / 3;
+const CENTER = 353 / 3;
+
+const SIDE = 10; // 膠囊左右離螢幕邊緣
+const ICON = 30;
+const BTN = 52; // 記錄按鈕直徑
+const BTN_CY = BODY_TOP + 11; // 記錄按鈕中心的高度
+const SOCKET = 66; // 按鈕底座直徑
+const SCREEN_BG = "#081F27"; // 和頁面底部背景同色,膠囊看起來是懸浮的
 
 export function TabBar({ state, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
+  const [width, setWidth] = useState(0);
   const current = state.routes[state.index]?.name;
   const s = useAppState();
   const me = currentUser(s);
   const pending = me ? pendingConfirmVisits(s, me.id).length : 0;
-  const item = (name: string) => {
-    const t = TABS[name];
-    const route = state.routes.find((r) => r.name === name);
-    if (!t || !route) return null;
-    const on = current === name;
-    return (
-      <Pressable
-        key={name}
-        style={styles.item}
-        onPress={() => navigateToTab(route.key)}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: on }}
-        accessibilityLabel={t.label}
-      >
-        <Image source={on ? t.on : t.off} style={{ width: 28, height: 28 }} />
-        <Txt
-          size={T.tiny}
-          weight={on ? "700" : "500"}
-          color={on ? C.orange : C.text2}
-          style={{ marginTop: 2 }}
-        >
-          {t.label}
-        </Txt>
-      </Pressable>
-    );
-  };
-  return (
-    <View style={styles.outer}>
-      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-        {item("home")}
-        {item("customers")}
-        <Pressable
-          style={styles.item}
-          onPress={() => router.push("/record/start")}
-          accessibilityRole="button"
-          accessibilityLabel="記錄"
-        >
-          {({ pressed }) => (
-            <>
-              <Image
-                source={pressed ? NAV.recordButtonPressed : NAV.recordButton}
-                style={styles.center}
-              />
-              <Txt
-                size={T.tiny}
-                weight="600"
-                color={C.text2}
-                style={{ marginTop: 2 }}
-              >
-                記錄
-              </Txt>
-            </>
-          )}
-        </Pressable>
-        <Pressable
-          style={styles.item}
-          onPress={() => router.push("/pending")}
-          accessibilityRole="button"
-          accessibilityLabel="待確認"
-        >
-          <View>
-            <Icon name="edit" size={26} color={C.text2} style={{ margin: 1 }} />
-            {pending > 0 ? (
+  const active = TABS[current ?? ""]?.slot;
+  const cw = width / 5;
+
+  // 客戶圖示是扁的(三個人並排),寬度放大一些,看起來才跟其他圖示一樣大
+  const cell = (key: string, label: string, src: ImageSourcePropType, on: boolean, onPress: () => void, badge = 0, wide = false) => (
+    <Pressable key={key} style={styles.item} onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label},${badge} 筆` : label}>
+      {({ pressed }) => (
+        <>
+          <View style={{ transform: [{ scale: pressed ? 0.9 : 1 }] }}>
+            <Image source={src} style={{ width: wide ? ICON * 1.3 : ICON, height: ICON }} resizeMode="contain" />
+            {badge > 0 ? (
               <View style={styles.badge}>
-                <Txt size={10} weight="700" color={C.white}>
-                  {pending}
+                <Txt size={10} weight="800" color={C.white}>
+                  {badge > 99 ? "99+" : badge}
                 </Txt>
               </View>
             ) : null}
           </View>
-          <Txt
-            size={T.tiny}
-            weight="500"
-            color={C.text2}
-            style={{ marginTop: 2 }}
-          >
-            待確認
+          <Txt size={T.tiny} weight={on ? "800" : "600"} color={on ? "#FFC062" : "#CFDCE0"} style={{ marginTop: 3 }}>
+            {label}
           </Txt>
-        </Pressable>
-        {item("me")}
+        </>
+      )}
+    </Pressable>
+  );
+
+  const tab = (name: string) => {
+    const t = TABS[name];
+    const route = state.routes.find((r) => r.name === name);
+    if (!t || !route) return null;
+    const on = current === name;
+    return cell(name, t.label, on ? t.on : t.off, on, () => navigateToTab(route.key), 0, name === "customers");
+  };
+
+  // 選取光板:首頁用左端圓角款、我的用右端圓角款、其他用中間款
+  const glow = active === undefined ? null : active === 0 ? NAV.glowL : active === 4 ? NAV.glowR : NAV.glowM;
+  const glowLeft = active === undefined ? 0 : active === 0 ? 1 : active === 4 ? width - cw - 1 : cw * active - 2;
+
+  return (
+    <View style={styles.outer}>
+      <View style={[styles.frame, { paddingBottom: Math.max(insets.bottom - 8, 2) }]}>
+        <View style={styles.bar} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+          {/* 底板(5 段拼接) */}
+          <View style={styles.plate} pointerEvents="none">
+            <Image source={NAV.barL} style={{ width: CAP_L, height: BAR_H }} resizeMode="stretch" />
+            <Image source={NAV.barLS} style={{ flex: 1, height: BAR_H }} resizeMode="stretch" />
+            <Image source={NAV.barC} style={{ width: CENTER, height: BAR_H }} resizeMode="stretch" />
+            <Image source={NAV.barRS} style={{ flex: 1, height: BAR_H }} resizeMode="stretch" />
+            <Image source={NAV.barR} style={{ width: CAP_R, height: BAR_H }} resizeMode="stretch" />
+          </View>
+          {/* 選取中分頁的光板 */}
+          {glow && width ? (
+            <Image source={glow} pointerEvents="none" style={{ position: "absolute", left: glowLeft, top: BODY_TOP + 1, width: cw + 1, height: BODY_H - 2 }} resizeMode="stretch" />
+          ) : null}
+          {/* 記錄按鈕底座 */}
+          {width ? <Image source={NAV.socket} pointerEvents="none" style={{ position: "absolute", left: width / 2 - SOCKET / 2, top: BTN_CY - SOCKET / 2, width: SOCKET, height: SOCKET }} /> : null}
+
+          <View style={styles.row}>
+            {tab("home")}
+            {tab("customers")}
+            <View style={styles.item} />
+            {cell("pending", "待確認", NAV.pending, false, () => router.push("/pending"), pending)}
+            {tab("me")}
+          </View>
+          <Pressable style={[styles.center, { left: width / 2 - 40 }]} onPress={() => router.push("/record/start")} accessibilityRole="button" accessibilityLabel="記錄">
+            {({ pressed }) => (
+              <>
+                <Image source={pressed ? NAV.recordButtonPressed : NAV.recordButton} style={{ width: BTN, height: BTN, transform: [{ scale: pressed ? 0.94 : 1 }] }} />
+                <Txt size={T.tiny} weight="700" color="#CFDCE0" style={{ marginTop: 1 }}>
+                  記錄
+                </Txt>
+              </>
+            )}
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -125,26 +135,27 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
 const styles = StyleSheet.create({
   // 網頁版在電腦上瀏覽時,導覽列寬度跟內容一樣,置中顯示
   outer: { backgroundColor: "#03090C", alignItems: "center" },
-  bar: {
+  frame: {
     width: "100%",
     maxWidth: Platform.OS === "web" ? MAX_PHONE_WIDTH : undefined,
-    flexDirection: "row",
-    alignItems: "flex-end",
-    paddingTop: 8,
-    backgroundColor: "rgba(7,24,32,0.97)",
-    borderTopWidth: 1,
-    borderTopColor: "rgba(138,155,162,0.35)",
+    backgroundColor: SCREEN_BG,
+    paddingHorizontal: SIDE,
   },
-  item: { flex: 1, alignItems: "center", justifyContent: "flex-end" },
-  center: { width: 54, height: 54, marginTop: -22 },
+  bar: { height: BAR_H },
+  plate: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, flexDirection: "row" },
+  row: { position: "absolute", left: 0, right: 0, top: BODY_TOP, height: BODY_H, flexDirection: "row", alignItems: "center" },
+  item: { flex: 1, alignItems: "center", justifyContent: "center" },
+  center: { position: "absolute", top: BTN_CY - BTN / 2, width: 80, alignItems: "center" },
   badge: {
     position: "absolute",
-    top: -4,
-    right: -8,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: C.red,
+    top: -5,
+    right: -9,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: C.orange,
+    borderWidth: 2,
+    borderColor: "#0A2129",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 3,

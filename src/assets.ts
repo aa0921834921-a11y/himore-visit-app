@@ -58,6 +58,17 @@ export const NAV = {
   meOn: require('../assets/ui/nav/a07_4.png'), // A-07-4
   recordButton: require('../assets/ui/nav/a08.png'), // A-08 中央記錄按鈕
   recordButtonPressed: require('../assets/ui/nav/a09.png'), // A-09 按下
+  pending: require('../assets/ui/nav/pending.png'), // 待確認(數字紅點由程式加)
+  // 導覽列底板切成 5 段:左端、左直段(可伸縮)、中間拱起、右直段(可伸縮)、右端 → 任何手機寬度都不變形
+  barL: require('../assets/ui/nav/bar_l.png'),
+  barLS: require('../assets/ui/nav/bar_ls.png'),
+  barC: require('../assets/ui/nav/bar_c.png'),
+  barRS: require('../assets/ui/nav/bar_rs.png'),
+  barR: require('../assets/ui/nav/bar_r.png'),
+  glowL: require('../assets/ui/nav/glow_l.png'), // 選取光板:最左(首頁)
+  glowM: require('../assets/ui/nav/glow_m.png'), // 選取光板:中間
+  glowR: require('../assets/ui/nav/glow_r.png'), // 選取光板:最右(我的)
+  socket: require('../assets/ui/nav/socket.png'), // 記錄按鈕底座
 };
 
 export const REC = {

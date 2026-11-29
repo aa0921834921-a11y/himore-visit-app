@@ -43,7 +43,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   }
   const title = document.createElement('meta');
   title.name = 'apple-mobile-web-app-title';
-  title.content = '哈鏌業務';
+  title.content = '哈鏌業務情報';
   document.head.appendChild(title);
   // 瀏覽器自動填入帳密時會把輸入框塗成淺藍色方塊,改成跟輸入框一樣的深色
   const css = document.createElement('style');

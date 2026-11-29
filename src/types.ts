@@ -452,4 +452,6 @@ export interface AppState {
   outbox?: OutboxItem[];
   settings: Settings;
   lastSyncAt?: string;
+  /** 示範資料版本:2 = 只留 Q1–Q6 公版題庫與一家示範客戶 */
+  seedRev?: number;
 }

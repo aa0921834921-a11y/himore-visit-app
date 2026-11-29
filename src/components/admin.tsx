@@ -44,6 +44,7 @@ function CardList<Rw>({
   empty,
   card,
   accent,
+  columns = 1,
 }: {
   cols: Col<Rw>[];
   rows: Rw[];
@@ -52,6 +53,7 @@ function CardList<Rw>({
   empty: string;
   card?: (r: Rw) => React.ReactNode;
   accent?: (r: Rw) => string;
+  columns?: number;
 }) {
   if (!rows.length)
     return (
@@ -64,44 +66,46 @@ function CardList<Rw>({
   const badges = rest.filter((c) => c.badge && !c.hideOnCard);
   const body = rest.filter((c) => !c.badge && !c.hideOnCard);
   return (
-    <View style={{ gap: SP.md }}>
+    <View style={columns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -SP.sm / 2 } : { gap: SP.md }}>
       {rows.map((r) => {
         const a = accent?.(r) || C.teal;
         return (
           // 立體:底下墊一層同色的深色底座(露出下緣 5px),上面是整圈配色外框的卡片;按下時卡片往下壓
-          <View key={keyOf(r)} style={[styles.cardBase, { backgroundColor: a + '59', shadowColor: a }]}>
-            <Pressable disabled={!onRowPress} onPress={() => onRowPress?.(r)} style={({ pressed }) => [styles.card, { borderColor: a }, pressed && onRowPress ? { transform: [{ translateY: 3 }] } : null]}>
-              <View pointerEvents="none" style={styles.cardShine} />
-              {card ? (
-                card(r)
-              ) : (
-                <>
-                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SP.sm, marginBottom: 6 }}>
-                    <View style={{ flex: 1 }}>
-                      {(() => {
-                        const v = first.render(r);
-                        return typeof v === 'string' || typeof v === 'number' ? <Txt weight="700">{v}</Txt> : v;
-                      })()}
-                    </View>
-                    {badges.map((c) => (
-                      <View key={c.key}>{cellNode(c.render(r))}</View>
-                    ))}
-                  </View>
-                  {body.map((c) => {
-                    const v = c.render(r);
-                    if (v === null || v === undefined || v === '' || v === '—') return null;
-                    return (
-                      <View key={c.key} style={{ flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 3, gap: SP.sm }}>
-                        <Txt size={T.small} color={C.text3} style={{ width: 88 }}>
-                          {c.title}
-                        </Txt>
-                        <View style={{ flex: 1 }}>{cellNode(v)}</View>
+          <View key={keyOf(r)} style={columns > 1 ? { width: `${100 / columns}%`, paddingHorizontal: SP.sm / 2, marginBottom: SP.md } : null}>
+            <View style={[styles.cardBase, { backgroundColor: a + '59', shadowColor: a }, columns > 1 && { flex: 1 }]}>
+              <Pressable disabled={!onRowPress} onPress={() => onRowPress?.(r)} style={({ pressed }) => [styles.card, { borderColor: a }, pressed && onRowPress ? { transform: [{ translateY: 3 }] } : null]}>
+                <View pointerEvents="none" style={styles.cardShine} />
+                {card ? (
+                  card(r)
+                ) : (
+                  <>
+                    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SP.sm, marginBottom: 6 }}>
+                      <View style={{ flex: 1 }}>
+                        {(() => {
+                          const v = first.render(r);
+                          return typeof v === 'string' || typeof v === 'number' ? <Txt weight="700">{v}</Txt> : v;
+                        })()}
                       </View>
-                    );
-                  })}
-                </>
-              )}
-            </Pressable>
+                      {badges.map((c) => (
+                        <View key={c.key}>{cellNode(c.render(r))}</View>
+                      ))}
+                    </View>
+                    {body.map((c) => {
+                      const v = c.render(r);
+                      if (v === null || v === undefined || v === '' || v === '—') return null;
+                      return (
+                        <View key={c.key} style={{ flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 3, gap: SP.sm }}>
+                          <Txt size={T.small} color={C.text3} style={{ width: 88 }}>
+                            {c.title}
+                          </Txt>
+                          <View style={{ flex: 1 }}>{cellNode(v)}</View>
+                        </View>
+                      );
+                    })}
+                  </>
+                )}
+              </Pressable>
+            </View>
           </View>
         );
       })}
@@ -133,7 +137,34 @@ export function AdminTable<Rw>({
 }) {
   const wide = useWide();
   const narrow = useNarrow();
+  const { width } = useWindowDimensions();
+  const [view, setView] = React.useState<'card' | 'table'>('card');
   if (narrow) return <CardList cols={cols} rows={rows} keyOf={keyOf} onRowPress={onRowPress} empty={empty} card={card} accent={accent} />;
+  // 電腦版:有自訂卡片的頁面預設也用卡片(多欄),可切換成表格
+  const toggle = card ? (
+    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 6, marginBottom: SP.md }}>
+      {(['card', 'table'] as const).map((v) => (
+        <Pressable
+          key={v}
+          onPress={() => setView(v)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: view === v }}
+          style={{ paddingHorizontal: 14, height: 32, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: view === v ? C.teal : C.line, backgroundColor: view === v ? C.tealDim : 'transparent' }}
+        >
+          <Txt size={T.small} weight="700" color={view === v ? C.teal : C.text2}>
+            {v === 'card' ? '卡片' : '表格'}
+          </Txt>
+        </Pressable>
+      ))}
+    </View>
+  ) : null;
+  if (card && view === 'card')
+    return (
+      <View>
+        {toggle}
+        <CardList cols={cols} rows={rows} keyOf={keyOf} onRowPress={onRowPress} empty={empty} card={card} accent={accent} columns={width >= 1500 ? 3 : 2} />
+      </View>
+    );
   const table = (
     <View style={[styles.table, !wide && { minWidth }]}>
       <View style={styles.head}>
@@ -176,12 +207,17 @@ export function AdminTable<Rw>({
       )}
     </View>
   );
-  return wide ? (
-    table
-  ) : (
-    <ScrollView horizontal showsHorizontalScrollIndicator>
-      {table}
-    </ScrollView>
+  return (
+    <View>
+      {toggle}
+      {wide ? (
+        table
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator>
+          {table}
+        </ScrollView>
+      )}
+    </View>
   );
 }
 

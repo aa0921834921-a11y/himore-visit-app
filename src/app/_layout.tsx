@@ -1,11 +1,12 @@
 import React, { useEffect } from 'react';
 import { Platform, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Network from 'expo-network';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { hydrate, isOnline, setNetwork, useHydrated } from '../store/store';
+import { hydrate, isOnline, setNetwork, useAppState, useHydrated } from '../store/store';
+import { saveLastRoute } from '../store/lastRoute';
 import { resumeAll } from '../services/processing';
 import { cleanupExpiredAudio } from '../services/files';
 import { DialogHost } from '../components/Dialog';
@@ -47,6 +48,16 @@ function applyNetwork(st: Network.NetworkState) {
   if (online && !wasOnline) resumeAll(); // 恢復連線:自動補傳
 }
 
+/** 記錄目前所在的頁面,下次打開 App 時回到這裡 */
+function RouteTracker() {
+  const path = usePathname();
+  const userId = useAppState().sessionUserId;
+  useEffect(() => {
+    if (path && path !== '/') saveLastRoute(path, userId);
+  }, [path, userId]);
+  return null;
+}
+
 export default function RootLayout() {
   const ready = useHydrated();
 
@@ -59,7 +70,9 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    Network.getNetworkStateAsync().then(applyNetwork).catch(() => {});
+    Network.getNetworkStateAsync()
+      .then(applyNetwork)
+      .catch(() => {});
     const sub = Network.addNetworkStateListener(applyNetwork);
     return () => sub.remove();
   }, []);
@@ -70,6 +83,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'slide_from_right' }} />
+      <RouteTracker />
       <DialogHost />
       <ToastHost />
     </SafeAreaProvider>

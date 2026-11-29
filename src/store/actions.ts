@@ -1,3 +1,4 @@
+import { clearLastRoute } from './lastRoute';
 import type {
   AppState,
   AuditType,
@@ -41,6 +42,7 @@ export function login(account: string, password: string): { ok: true; user: User
 }
 
 export function logout() {
+  clearLastRoute();
   setState((s) => ({ ...s, sessionUserId: undefined }));
 }
 

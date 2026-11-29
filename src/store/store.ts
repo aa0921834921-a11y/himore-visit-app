@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppState } from '../types';
 import { buildSeed, DEFAULT_SETTINGS } from './seed';
+import { loadLastRoute } from './lastRoute';
 
 // 本機資料庫:整份狀態存在手機本機(AsyncStorage;網頁版為瀏覽器儲存)。
 // POC 沒有伺服器,所以不同手機之間的資料不會互通;正式版改接後端時,只需替換這一層。
@@ -28,7 +29,39 @@ function scheduleSave() {
  * 舊版資料升級:App 改版後,舊裝置裡的資料不會自動有新內容。
  * 這裡補上新版示範資料中「舊資料沒有的」部分(新題目、新題組、示範客戶的新欄位),不覆蓋使用者改過的內容。
  */
-function upgrade(st: AppState): AppState {
+/** 舊示範資料(第 1 版)裡已移除的項目,只刪這些固定編號,使用者自己建立的資料不受影響 */
+const OLD_DEMO = {
+  questions: ['q_q7', 'q_q8', 'q_q9', 'q_q10', 'q_q11', 'q_q12', 'q_q13'],
+  sets: ['qs_track', 'qs_expand'],
+  customers: ['c_lm', 'c_my', 'c_ds', 'c_yq', 'c_tz'],
+  visits: ['v_my_1', 'v_lm_0', 'v_yq_1'],
+  schedules: ['s_2', 's_3', 's_4', 's_5'],
+};
+
+function pruneOldDemo(st: AppState): AppState {
+  if ((st.seedRev || 1) >= 2) return st;
+  const q = new Set(OLD_DEMO.questions);
+  const sets = new Set(OLD_DEMO.sets);
+  const cs = new Set(OLD_DEMO.customers);
+  const vs = new Set(OLD_DEMO.visits);
+  const fallbackSet = st.questionSets.find((x) => x.id === 'qs_new')?.id || st.questionSets.find((x) => !sets.has(x.id))?.id || 'qs_new';
+  return {
+    ...st,
+    questions: st.questions.filter((x) => !q.has(x.id)),
+    questionSets: st.questionSets.filter((x) => !sets.has(x.id)).map((x) => ({ ...x, items: x.items.filter((i) => !q.has(i.questionId)) })),
+    customers: st.customers.filter((x) => !cs.has(x.id)),
+    visits: st.visits.filter((x) => !vs.has(x.id) && !(x.customerId && cs.has(x.customerId))),
+    schedules: st.schedules
+      .filter((x) => !OLD_DEMO.schedules.includes(x.id) && !(x.customerId && cs.has(x.customerId)))
+      .map((x) => (x.questionSetId && sets.has(x.questionSetId) ? { ...x, questionSetId: fallbackSet } : x)),
+    preferences: st.preferences.filter((x) => !(x.customerId && cs.has(x.customerId))),
+    todos: st.todos.filter((x) => !(x.customerId && cs.has(x.customerId))),
+    seedRev: 2,
+  };
+}
+
+function upgrade(input: AppState): AppState {
+  const st = pruneOldDemo(input);
   const seed = buildSeed();
   const qIds = new Set(st.questions.map((q) => q.id));
   const questions = [...st.questions, ...seed.questions.filter((q) => !qIds.has(q.id))].map((q) => {
@@ -56,11 +89,14 @@ function upgrade(st: AppState): AppState {
 
 export async function hydrate(): Promise<void> {
   if (hydrated) return;
+  await loadLastRoute();
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AppState;
-      state = upgrade({ ...buildSeed(), ...parsed, settings: { ...DEFAULT_SETTINGS, ...parsed.settings } });
+      // seedRev 以舊資料本身為準(沒有就是第 1 版),不能被新版示範資料的值蓋過
+      state = upgrade({ ...buildSeed(), ...parsed, seedRev: parsed.seedRev, settings: { ...DEFAULT_SETTINGS, ...parsed.settings } });
+      scheduleSave();
     } else {
       state = buildSeed();
       scheduleSave();
@@ -101,11 +137,19 @@ function subscribe(l: () => void) {
 
 /** 取得整份狀態;狀態改變時元件重新繪製。 */
 export function useAppState(): AppState {
-  return useSyncExternalStore(subscribe, () => state, () => state);
+  return useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => state,
+  );
 }
 
 export function useHydrated(): boolean {
-  return useSyncExternalStore(subscribe, () => hydrated, () => hydrated);
+  return useSyncExternalStore(
+    subscribe,
+    () => hydrated,
+    () => hydrated,
+  );
 }
 
 // ---- 暫時性事件(不存檔):提示訊息 ----

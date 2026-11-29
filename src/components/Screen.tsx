@@ -1,9 +1,9 @@
 import React from 'react';
 import { ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
 import { BG } from '../assets';
 import { C, MAX_PHONE_WIDTH, SP, T } from '../theme';
+import { goBack } from '../lib/nav';
 import { IconButton, Txt } from './ui';
 
 type BgKey = keyof typeof BG;
@@ -59,7 +59,7 @@ export function Header({ title, onBack, right, back = true, sub }: { title: stri
   return (
     <View style={styles.header}>
       <View style={styles.side}>
-        {back ? <IconButton name="back" label="返回" onPress={onBack || (() => (router.canGoBack() ? router.back() : router.replace('/')))} /> : null}
+        {back ? <IconButton name="back" label="返回" onPress={onBack || (() => goBack())} /> : null}
       </View>
       <View style={{ flex: 1, alignItems: 'center' }}>
         <Txt size={T.h3} weight="700" numberOfLines={1}>

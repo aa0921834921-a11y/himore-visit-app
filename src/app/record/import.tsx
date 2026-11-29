@@ -12,7 +12,8 @@ import {
   Row,
   Txt,
 } from "../../components/ui";
-import { alertDialog } from "../../components/Dialog";
+import { alertDialog, confirmDialog } from "../../components/Dialog";
+import { useLeaveGuard } from "../../lib/nav";
 import { C, SP, T } from "../../theme";
 import { useAppState } from "../../store/store";
 import { customerById, visitById } from "../../store/selectors";
@@ -37,6 +38,12 @@ export default function ImportRecording() {
   } | null>(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
+  // 任何方式返回:選了檔案就先確認,再清掉這筆紀錄
+  const allowLeave = useLeaveGuard({
+    dirty: !!file,
+    confirm: () => confirmDialog({ title: "要放棄這個錄音檔嗎?", message: "尚未送出,離開後需要重新選擇。", ok: "放棄", cancel: "繼續", danger: true }),
+    onLeave: () => discardDraft(visitId),
+  });
   if (!v) return null;
   const c = customerById(s, v.customerId);
   const tooBig = !!file?.size && file.size > MAX_BYTES;
@@ -73,6 +80,7 @@ export default function ImportRecording() {
       audioParts: undefined,
       audioImported: { name: file.name, size: file.size },
     });
+    allowLeave();
     router.replace(`/visit/${v.id}/supplement`);
   };
 
@@ -80,14 +88,7 @@ export default function ImportRecording() {
     <Screen
       bg="record"
       header={
-        <Header
-          title="匯入錄音檔"
-          sub={c?.name}
-          onBack={() => {
-            discardDraft(v.id);
-            router.back();
-          }}
-        />
+        <Header title="匯入錄音檔" sub={c?.name} />
       }
       footer={
         <Button

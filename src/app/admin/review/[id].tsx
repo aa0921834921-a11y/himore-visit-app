@@ -116,9 +116,9 @@ export default function AdminReview() {
     <View>
       <PageTitle
         title="拜訪報告與審閱"
+        backTo="/admin/visits"
         right={
           <Row style={{ flexWrap: 'wrap' }}>
-            <Button title="返回" small full={false} variant="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin/visits'))} />
             <Button
               title="複製文字"
               small

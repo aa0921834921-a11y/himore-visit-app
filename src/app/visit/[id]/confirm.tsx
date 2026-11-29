@@ -155,12 +155,7 @@ export default function Confirm() {
     <Screen
       bg="base"
       header={
-        <Header
-          title="確認與編輯"
-          onBack={() =>
-            router.canGoBack() ? router.back() : router.replace("/home")
-          }
-        />
+        <Header title="確認與編輯" />
       }
       footer={
         editable ? (

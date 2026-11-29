@@ -7,9 +7,9 @@ import { Loader } from './Loader';
 // 網頁版沒有原生動畫模組,用 JS 驅動
 const NATIVE = Platform.OS !== 'web';
 
-/** 哈鏌提供的開場動畫(高清 1432×1060,WebP 動畫,約 3.66 秒;字樣已換成官方 H(地球)·MORE) */
+/** 哈鏌提供的開場動畫(高清 1432×1060,WebP 動畫;字樣已換成官方 H(地球)·MORE;最後畫面停留 1.5 秒) */
 const INTRO = require('../../assets/ui/intro.webp');
-const GIF_MS = 3660;
+const GIF_MS = 5160; // 動畫 3.66 秒 + 最後畫面停留 1.5 秒
 const GIF_RATIO = 358 / 265; // 寬 / 高
 const ZOOM = 1.2; // 直式畫面時放大 1.2 倍(左右各裁一點,標誌與字樣不會被切到)
 const DARK = '#02080B';
@@ -32,25 +32,27 @@ export function IntroSplash({ onDone }: { onDone: () => void }) {
   const [out] = useState(() => new Animated.Value(1));
   const [fadeIn] = useState(() => new Animated.Value(0));
   const [textIn] = useState(() => new Animated.Value(0));
+  const [zoom] = useState(() => new Animated.Value(0)); // 整段緩慢推近,最後停留時畫面仍有動感
 
   useEffect(() => {
     let finished = false;
     const finish = () => {
       if (finished) return;
       finished = true;
-      Animated.timing(out, { toValue: 0, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }).start(() => onDone());
+      Animated.timing(out, { toValue: 0, duration: 600, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }).start(() => onDone());
     };
     skipRef.current = finish;
     Animated.timing(fadeIn, { toValue: 1, duration: 200, useNativeDriver: NATIVE }).start();
-    Animated.sequence([Animated.delay(GIF_MS * 0.45), Animated.timing(textIn, { toValue: 1, duration: 600, useNativeDriver: NATIVE })]).start();
+    Animated.timing(zoom, { toValue: 1, duration: GIF_MS + 600, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }).start();
+    Animated.sequence([Animated.delay(1700), Animated.timing(textIn, { toValue: 1, duration: 600, useNativeDriver: NATIVE })]).start();
     const timer = setTimeout(finish, GIF_MS);
     return () => clearTimeout(timer);
-  }, [out, fadeIn, textIn, onDone]);
+  }, [out, fadeIn, textIn, zoom, onDone]);
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: out, zIndex: 999, backgroundColor: DARK }]}>
       <Pressable style={StyleSheet.absoluteFill} onPress={() => skipRef.current?.()} accessibilityRole="button" accessibilityLabel="跳過開場動畫">
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: fadeIn }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: fadeIn, transform: [{ scale: zoom.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }]}>
           {/* 背景:同一張動畫放大、模糊、壓暗,填滿畫面 */}
           <Image source={INTRO} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={18} autoplay />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(2,10,14,0.55)' }]} />

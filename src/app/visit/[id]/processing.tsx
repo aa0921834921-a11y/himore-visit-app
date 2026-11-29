@@ -5,6 +5,7 @@ import { Header, Screen } from '../../../components/Screen';
 import { Button, Card, Icon, Notice, Txt } from '../../../components/ui';
 import { STATE } from '../../../assets';
 import { Loader } from '../../../components/Loader';
+import { goBack } from '../../../lib/nav';
 import { C, SP, T } from '../../../theme';
 import { useAppState, useOnline } from '../../../store/store';
 import { customerById, visitById } from '../../../store/selectors';
@@ -39,7 +40,7 @@ export default function Processing() {
   const waitingNet = v.stage === 1 && v.upload === 'pending';
 
   return (
-    <Screen bg="process" header={<Header title="處理中" onBack={() => router.replace('/home')} />}>
+    <Screen bg="process" header={<Header title="處理中" />}>
       <View style={{ alignItems: 'center', marginTop: SP.xxl, marginBottom: SP.xl }}>
         {failed ? (
           <View style={styles.halo}>
@@ -96,7 +97,7 @@ export default function Processing() {
         </>
       ) : null}
       <View style={{ height: SP.lg }} />
-      <Button title="離開此頁,背景處理" variant="secondary" onPress={() => router.replace('/home')} />
+      <Button title="離開此頁,背景處理" variant="secondary" onPress={() => goBack()} />
     </Screen>
   );
 }

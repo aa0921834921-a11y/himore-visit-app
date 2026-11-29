@@ -63,7 +63,7 @@ export default function FollowupDesign() {
 
   return (
     <View>
-      <PageTitle title="設計第二次訪談問題" right={<Button title="返回" small full={false} variant="ghost" onPress={() => router.back()} />} />
+      <PageTitle title="設計第二次訪談問題" backTo="/admin/visits" />
       <Panel>
         <Txt size={T.h3} weight="700">
           {c.name}

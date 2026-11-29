@@ -7,6 +7,7 @@ import { C, SP, T } from "../../theme";
 import { useAppState } from "../../store/store";
 import { customerById, visitById } from "../../store/selectors";
 import { discardDraft, patchVisit, recordConsent } from "../../store/actions";
+import { useLeaveGuard } from "../../lib/nav";
 
 // S04 錄音同意(T-S04-03、T-S04-05、T-S04-06):開始錄音前的必經關卡,紀錄時間、操作人與文字版本
 export default function Consent() {
@@ -14,19 +15,15 @@ export default function Consent() {
   const s = useAppState();
   const v = visitById(s, visitId);
   const c = customerById(s, v?.customerId);
+  // 任何方式返回都清掉這筆尚未開始的紀錄
+  const allowLeave = useLeaveGuard({ dirty: false, confirm: async () => true, onLeave: () => discardDraft(visitId) });
   if (!v) return null;
 
   return (
     <Screen
       bg="record"
       header={
-        <Header
-          title="錄音"
-          onBack={() => {
-            discardDraft(v.id);
-            router.back();
-          }}
-        />
+        <Header title="錄音" />
       }
       footer={
         <>
@@ -35,6 +32,7 @@ export default function Consent() {
             icon="check"
             onPress={() => {
               recordConsent(v.id);
+              allowLeave();
               router.replace({
                 pathname: "/record/recording",
                 params: { visitId: v.id },
@@ -46,6 +44,7 @@ export default function Consent() {
             variant="secondary"
             onPress={() => {
               patchVisit(v.id, { source: "dictation" });
+              allowLeave();
               router.replace({
                 pathname: "/record/dictate",
                 params: { visitId: v.id },

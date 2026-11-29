@@ -23,7 +23,8 @@ import { alertDialog, confirmDialog } from "../../../components/Dialog";
 import { C, R, SP, T } from "../../../theme";
 import { useAppState } from "../../../store/store";
 import { customerById, visitById } from "../../../store/selectors";
-import { markSubmitted, patchRaw, patchVisit } from "../../../store/actions";
+import { discardDraft, markSubmitted, patchRaw, patchVisit } from "../../../store/actions";
+import { useLeaveGuard } from "../../../lib/nav";
 import { useRecorder } from "../../../services/recorder";
 import { persistAttachment, persistAudio } from "../../../services/files";
 import { runPipeline } from "../../../services/processing";
@@ -48,6 +49,16 @@ export default function SupplementScreen() {
   const [draft, setDraft] = useState("");
   const [audio, setAudio] = useState<{ uri?: string; durationMs?: number }>({});
   const [busy, setBusy] = useState(false);
+  // 剛記錄完、還沒送出(草稿)時返回:先確認,確定放棄才刪除這筆紀錄;從確認頁進來補充的則直接返回
+  const isDraft = v?.status === "draft";
+  const allowLeave = useLeaveGuard({
+    dirty: isDraft,
+    confirm: () => confirmDialog({ title: "要放棄這筆拜訪紀錄嗎?", message: "還沒送出整理,錄音、口述和補充的內容都會刪除。", ok: "放棄", cancel: "繼續編輯", danger: true }),
+    onLeave: async () => {
+      if (rec.phase === "recording" || rec.phase === "paused") await rec.stop();
+      if (isDraft) discardDraft(id);
+    },
+  });
   if (!v) return null;
   const c = customerById(s, v.customerId);
   const supplements = v.raw.supplements || [];
@@ -176,6 +187,7 @@ export default function SupplementScreen() {
     setBusy(true);
     markSubmitted(v.id);
     runPipeline(v.id);
+    allowLeave();
     router.replace(`/visit/${v.id}/processing`);
   };
 
@@ -191,11 +203,7 @@ export default function SupplementScreen() {
     <Screen
       bg="base"
       header={
-        <Header
-          title="補充資料"
-          sub={c?.name}
-          onBack={rerun ? undefined : () => router.back()}
-        />
+        <Header title="補充資料" sub={c?.name} />
       }
       footer={
         <Button

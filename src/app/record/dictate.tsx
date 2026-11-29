@@ -25,6 +25,7 @@ import {
   visitQuestionItems,
 } from "../../store/selectors";
 import { discardDraft, patchRaw } from "../../store/actions";
+import { useLeaveGuard } from "../../lib/nav";
 import { useRecorder } from "../../services/recorder";
 import { persistAudio } from "../../services/files";
 import type { DictationAnswer } from "../../types";
@@ -49,6 +50,16 @@ export default function Dictate() {
   }>({});
   const [reasonOpen, setReasonOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // 任何方式返回(左上角、實體返回鍵、右滑):有內容先確認,再清掉草稿
+  const recActive = rec.phase === "recording" || rec.phase === "paused";
+  const allowLeave = useLeaveGuard({
+    dirty: Object.values(answers).some((a) => !!(a.text.trim() || a.audioUri || a.status)) || !!freeText.trim() || !!freeAudio.uri || recActive,
+    confirm: () => confirmDialog({ title: "要放棄這次口述嗎?", message: "已口述或輸入的內容不會保存。", ok: "放棄", cancel: "繼續口述", danger: true }),
+    onLeave: async () => {
+      if (recActive) await rec.stop();
+      discardDraft(visitId);
+    },
+  });
   if (!v) return null;
   const c = customerById(s, v.customerId);
   const item = items[idx];
@@ -117,6 +128,7 @@ export default function Dictate() {
       audioUri: free.uri,
       audioDurationMs: free.durationMs,
     });
+    allowLeave();
     router.replace(`/visit/${v.id}/supplement`);
   };
 
@@ -128,21 +140,7 @@ export default function Dictate() {
     freeAudio.uri ||
     recording;
 
-  const onBack = async () => {
-    if (hasContent) {
-      const ok = await confirmDialog({
-        title: "要放棄這次口述嗎?",
-        message: "已口述或輸入的內容不會保存。",
-        ok: "放棄",
-        cancel: "繼續口述",
-        danger: true,
-      });
-      if (!ok) return;
-    }
-    if (recording) await rec.stop();
-    discardDraft(v.id);
-    router.back();
-  };
+
 
   const answeredCount = items.filter((it) => {
     const a = answers[it.questionId];
@@ -152,7 +150,7 @@ export default function Dictate() {
   return (
     <Screen
       bg="record"
-      header={<Header title="業務口述" sub={c?.name} onBack={onBack} />}
+      header={<Header title="業務口述" sub={c?.name} />}
       footer={
         <Button
           title="結束口述"

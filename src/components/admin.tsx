@@ -2,7 +2,8 @@ import React from 'react';
 import { Pressable, ScrollView, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { C, R, SP, T } from '../theme';
 import type { IconName } from '../assets';
-import { Icon, Txt } from './ui';
+import { Icon, IconButton, Txt } from './ui';
+import { goBack } from '../lib/nav';
 
 export function useWide() {
   const { width } = useWindowDimensions();
@@ -260,12 +261,16 @@ export function Pager({ page, pages, onChange }: { page: number; pages: number; 
   );
 }
 
-export function PageTitle({ title, right }: { title: string; right?: React.ReactNode }) {
+/** 後台頁面標題;backTo:內頁(審閱、設計訪談)在標題左邊顯示和前台相同的返回鍵,沒有上一頁時回到 backTo */
+export function PageTitle({ title, right, backTo }: { title: string; right?: React.ReactNode; backTo?: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SP.lg, flexWrap: 'wrap', gap: SP.sm }}>
-      <Txt size={T.h1} weight="700">
-        {title}
-      </Txt>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
+        {backTo ? <IconButton name="back" label="返回" onPress={() => goBack(backTo)} /> : null}
+        <Txt size={T.h1} weight="700">
+          {title}
+        </Txt>
+      </View>
       {right ? <View style={{ flexDirection: 'row', gap: SP.sm, flexWrap: 'wrap' }}>{right}</View> : null}
     </View>
   );

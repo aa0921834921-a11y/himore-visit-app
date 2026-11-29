@@ -27,6 +27,7 @@ import {
   visitQuestionItems,
 } from "../../store/selectors";
 import { discardDraft, patchRaw } from "../../store/actions";
+import { useLeaveGuard } from "../../lib/nav";
 import { useRecorder } from "../../services/recorder";
 import { persistAudio } from "../../services/files";
 import { fmtClock } from "../../lib/util";
@@ -91,6 +92,24 @@ export default function Recording() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rec.durationMs, rec.phase]);
 
+  // 任何方式返回(左上角、實體返回鍵、右滑):有錄音先確認,再停止並刪除
+  const recActive = rec.phase === "recording" || rec.phase === "paused";
+  const allowLeave = useLeaveGuard({
+    dirty: recActive || parts.length > 0,
+    confirm: () =>
+      confirmDialog({
+        title: "要放棄這段錄音嗎?",
+        message: parts.length ? `已錄 ${fmtClock(totalMs)}。放棄後所有錄音都會刪除。` : "錄音尚未完成。放棄後錄音不會保存。",
+        ok: "放棄錄音",
+        cancel: "繼續錄音",
+        danger: true,
+      }),
+    onLeave: async () => {
+      if (recActive) await rec.stop();
+      discardDraft(visitId);
+    },
+  });
+
   if (!v) return null;
   const c = customerById(s, v.customerId);
   const qItems = visitQuestionItems(s, v);
@@ -109,26 +128,8 @@ export default function Recording() {
       marks,
       selfCheckedQuestionIds: checked,
     });
+    allowLeave();
     router.replace(`/visit/${v.id}/supplement`);
-  };
-
-  const onBack = async () => {
-    const active = rec.phase === "recording" || rec.phase === "paused";
-    if (active || parts.length) {
-      const ok = await confirmDialog({
-        title: "要放棄這段錄音嗎?",
-        message: parts.length
-          ? `已錄 ${fmtClock(totalMs)}。放棄後所有錄音都會刪除。`
-          : "錄音尚未完成。放棄後錄音不會保存。",
-        ok: "放棄錄音",
-        cancel: "繼續錄音",
-        danger: true,
-      });
-      if (!ok) return;
-      if (active) await rec.stop();
-    }
-    discardDraft(v.id);
-    router.back();
   };
 
   const recording = rec.phase === "recording";
@@ -138,7 +139,7 @@ export default function Recording() {
   return (
     <Screen
       bg="record"
-      header={<Header title="錄音" sub={c?.name} onBack={onBack} />}
+      header={<Header title="錄音" sub={c?.name} />}
     >
       <View style={{ alignItems: "center", marginTop: SP.xl }}>
         <Chip

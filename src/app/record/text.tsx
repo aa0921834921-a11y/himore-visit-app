@@ -14,6 +14,7 @@ import {
   visitById,
 } from "../../store/selectors";
 import { discardDraft, patchRaw } from "../../store/actions";
+import { useLeaveGuard } from "../../lib/nav";
 import { DEMO_TEXT } from "../../services/ai";
 
 const LIMIT = 2000;
@@ -25,6 +26,12 @@ export default function TextInputScreen() {
   const v = visitById(s, visitId);
   const [text, setText] = useState(v?.raw.text || "");
   const [assist, setAssist] = useState(false);
+  // 任何方式返回(左上角、實體返回鍵、右滑):有內容先確認,再清掉草稿
+  const allowLeave = useLeaveGuard({
+    dirty: !!text.trim(),
+    confirm: () => confirmDialog({ title: "要放棄這段內容嗎?", message: "尚未送出的文字不會保存。", ok: "放棄", cancel: "繼續編輯", danger: true }),
+    onLeave: () => discardDraft(visitId),
+  });
   if (!v) return null;
   const c = customerById(s, v.customerId);
   const set = setById(s, v.questionSetId);
@@ -52,28 +59,16 @@ export default function TextInputScreen() {
 
   const done = () => {
     patchRaw(v.id, { text: text.trim() });
+    allowLeave();
     router.replace(`/visit/${v.id}/supplement`);
   };
 
-  const onBack = async () => {
-    if (text.trim()) {
-      const ok = await confirmDialog({
-        title: "要放棄這段內容嗎?",
-        message: "尚未送出的文字不會保存。",
-        ok: "放棄",
-        cancel: "繼續編輯",
-        danger: true,
-      });
-      if (!ok) return;
-    }
-    discardDraft(v.id);
-    router.back();
-  };
+
 
   return (
     <Screen
       bg="base"
-      header={<Header title="文字輸入" sub={c?.name} onBack={onBack} />}
+      header={<Header title="文字輸入" sub={c?.name} />}
       footer={
         <Button
           title="完成"

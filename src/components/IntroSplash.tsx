@@ -9,6 +9,8 @@ const NATIVE = Platform.OS !== 'web';
 
 /** 哈鏌提供的開場動畫(高清 1432×1060,WebP 動畫;字樣已換成官方 H(地球)·MORE;最後畫面停留 1.5 秒) */
 const INTRO = require('../../assets/ui/intro.webp');
+/** 倒影與背景用:同一段動畫,但把 Logo 和 HI·MORE 字樣去掉(避免中間和倒影各出現一次) */
+const REFLECT = require('../../assets/ui/intro-reflect.webp');
 const GIF_MS = 5160; // 動畫 3.66 秒 + 最後畫面停留 1.5 秒
 const GIF_RATIO = 358 / 265; // 寬 / 高
 const ZOOM = 1.2; // 直式畫面時放大 1.2 倍(左右各裁一點,標誌與字樣不會被切到)
@@ -54,17 +56,17 @@ export function IntroSplash({ onDone }: { onDone: () => void }) {
       <Pressable style={StyleSheet.absoluteFill} onPress={() => skipRef.current?.()} accessibilityRole="button" accessibilityLabel="跳過開場動畫">
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: fadeIn, transform: [{ scale: zoom.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }]}>
           {/* 背景:同一張動畫放大、模糊、壓暗,填滿畫面 */}
-          <Image source={INTRO} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={18} autoplay />
+          <Image source={REFLECT} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={18} autoplay />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(2,10,14,0.55)' }]} />
           {portrait ? (
             <>
               {/* 上方:天花板倒影(上下翻轉、淡淡的),讓畫面延伸出去 */}
               <View style={{ position: 'absolute', left: (W - bandW) / 2, top: top - bandH, width: bandW, height: bandH, opacity: 0.18, transform: [{ scaleY: -1 }] }}>
-                <Image source={INTRO} style={StyleSheet.absoluteFill} contentFit="cover" autoplay />
+                <Image source={REFLECT} style={StyleSheet.absoluteFill} contentFit="cover" autoplay />
               </View>
               {/* 下方:亮面地板倒影 */}
               <View style={{ position: 'absolute', left: (W - bandW) / 2, top: top + bandH, width: bandW, height: bandH, opacity: 0.42, transform: [{ scaleY: -1 }] }}>
-                <Image source={INTRO} style={StyleSheet.absoluteFill} contentFit="cover" autoplay />
+                <Image source={REFLECT} style={StyleSheet.absoluteFill} contentFit="cover" autoplay />
               </View>
               {/* 倒影往外逐漸變暗 */}
               <LinearGradient colors={[DARK, 'rgba(2,8,11,0.92)', 'rgba(2,8,11,0.3)']} locations={[0, 0.55, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: top + 1 }} />

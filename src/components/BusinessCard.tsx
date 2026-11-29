@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, View } from 'react-native';
+import { Image, View } from 'react-native';
+import { Loader } from './Loader';
 import * as ImagePicker from 'expo-image-picker';
 import { Button, Card, KeyValue, Notice, Row, Txt } from './ui';
 import { Sheet } from './Sheet';
@@ -115,7 +116,7 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
       {step === 'reading' ? (
         <View style={{ alignItems: 'center', paddingVertical: SP.xl }}>
           {photo ? <Image source={{ uri: photo }} style={{ width: 220, height: 130, borderRadius: R.md, marginBottom: SP.lg }} resizeMode="cover" /> : null}
-          <ActivityIndicator color={C.teal} />
+          <Loader size={64} />
           <Txt size={T.small} color={C.text2} style={{ marginTop: SP.sm }}>
             {progress || '辨識名片中…'}
           </Txt>

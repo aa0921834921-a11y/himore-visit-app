@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   ImageStyle,
   Platform,
@@ -16,6 +15,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, SP, T } from '../theme';
+import { Loader } from './Loader';
 import { CTL, ICON, IconName, STATE } from '../assets';
 
 // ---------- 文字 ----------
@@ -105,7 +105,7 @@ export function Button({
   const textColor = v === 'secondary' ? C.teal : v === 'ghost' ? C.teal : v === 'locked' ? '#C9D3D6' : C.white;
   const inner = (
     <View style={[styles.btnInner, { height: h }]}>
-      {loading ? <ActivityIndicator color={textColor} style={{ marginRight: 8 }} /> : null}
+      {loading ? <Loader size={20} style={{ marginRight: 8 }} /> : null}
       {!loading && (v === 'locked' && disabled) ? <Icon name="lock" size={small ? 15 : 18} color={textColor} style={{ marginRight: 8 }} /> : null}
       {!loading && icon && !(v === 'locked' && disabled) ? <Icon name={icon} size={small ? 16 : 20} color={textColor} style={{ marginRight: 8 }} /> : null}
       <Txt size={small ? T.small : T.body + 1} weight="700" color={textColor} numberOfLines={1}>

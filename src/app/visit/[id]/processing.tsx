@@ -4,6 +4,7 @@ import { router, useLocalSearchParams, useIsFocused } from 'expo-router';
 import { Header, Screen } from '../../../components/Screen';
 import { Button, Card, Icon, Notice, Txt } from '../../../components/ui';
 import { STATE } from '../../../assets';
+import { Loader } from '../../../components/Loader';
 import { C, SP, T } from '../../../theme';
 import { useAppState, useOnline } from '../../../store/store';
 import { customerById, visitById } from '../../../store/selectors';
@@ -40,9 +41,15 @@ export default function Processing() {
   return (
     <Screen bg="process" header={<Header title="處理中" onBack={() => router.replace('/home')} />}>
       <View style={{ alignItems: 'center', marginTop: SP.xxl, marginBottom: SP.xl }}>
-        <View style={styles.halo}>
-          <Icon name={failed ? 'warn' : 'ai'} size={56} color={failed ? C.red : C.teal} />
-        </View>
+        {failed ? (
+          <View style={styles.halo}>
+            <Icon name="warn" size={56} color={C.red} />
+          </View>
+        ) : (
+          <Loader size={160}>
+            <Icon name="ai" size={56} color={C.teal} />
+          </Loader>
+        )}
         <Txt size={T.h2} weight="700" style={{ marginTop: SP.lg }}>
           {failed ? '處理失敗' : '拜訪紀錄處理中'}
         </Txt>
@@ -75,7 +82,7 @@ export default function Processing() {
                   </Txt>
                 ) : null}
               </View>
-              {isActive ? <Icon name="spinner" size={18} color={C.teal} /> : null}
+              {isActive ? <Loader size={22} /> : null}
             </View>
           );
         })}

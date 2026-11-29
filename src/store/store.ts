@@ -2,7 +2,6 @@ import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppState } from '../types';
 import { buildSeed, DEFAULT_SETTINGS } from './seed';
-import { loadLastRoute } from './lastRoute';
 
 // 本機資料庫:整份狀態存在手機本機(AsyncStorage;網頁版為瀏覽器儲存)。
 // POC 沒有伺服器,所以不同手機之間的資料不會互通;正式版改接後端時,只需替換這一層。
@@ -89,7 +88,6 @@ function upgrade(input: AppState): AppState {
 
 export async function hydrate(): Promise<void> {
   if (hydrated) return;
-  await loadLastRoute();
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {

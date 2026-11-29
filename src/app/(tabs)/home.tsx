@@ -3,6 +3,7 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Screen } from '../../components/Screen';
 import { Button, Card, Checkbox, Chip, Icon, Row, SectionTitle, Txt } from '../../components/ui';
+import { Loader } from '../../components/Loader';
 import { NetworkBanner } from '../../components/Banners';
 import { BRAND } from '../../assets';
 import { C, R, SP, T } from '../../theme';
@@ -127,7 +128,7 @@ export default function Home() {
           {proc.map((v) => (
             <Card key={v.id} style={{ marginBottom: SP.sm }} onPress={() => router.push(`/visit/${v.id}/processing`)}>
               <Row>
-                <Icon name={v.status === 'failed' ? 'warn' : 'spinner'} size={20} color={v.status === 'failed' ? C.red : C.teal} />
+                {v.status === 'failed' ? <Icon name="warn" size={20} color={C.red} /> : <Loader size={22} />}
                 <Txt style={{ flex: 1 }} numberOfLines={1}>
                   {customerById(s, v.customerId)?.name || '未指定客戶'}
                 </Txt>

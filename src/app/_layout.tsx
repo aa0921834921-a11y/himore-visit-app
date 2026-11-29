@@ -1,19 +1,24 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
-import { Stack, usePathname } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Network from 'expo-network';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { hydrate, isOnline, setNetwork, useAppState, useHydrated } from '../store/store';
-import { saveLastRoute } from '../store/lastRoute';
+import { hydrate, isOnline, setNetwork, useHydrated } from '../store/store';
+import { applyWebOpenRule, isFreshOpen, takeFreshDeepOpen } from '../store/lastRoute';
+import { IntroSplash } from '../components/IntroSplash';
 import { resumeAll } from '../services/processing';
 import { cleanupExpiredAudio } from '../services/files';
 import { DialogHost } from '../components/Dialog';
 import { ToastHost } from '../components/ToastHost';
+import { PageLoader } from '../components/Loader';
 import { C } from '../theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// 網頁版:整個關掉再打開回首頁,重新整理則停在原頁
+applyWebOpenRule();
 
 // 網頁版:把整頁底色設成深色,切換頁面載入時才不會閃白
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -23,6 +28,23 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   meta.name = 'theme-color';
   meta.content = C.bg;
   document.head.appendChild(meta);
+  // 加到 iPhone／Android 主畫面時使用的 App 圖示(檔案在 public/)
+  const seg = window.location.pathname.split('/').filter(Boolean)[0] || '';
+  const base = seg && !['home', 'customers', 'me', 'customer', 'visit', 'record', 'admin', 'login', 'onboarding', 'pending'].includes(seg) ? `/${seg}` : '';
+  for (const [rel, href, sizes] of [
+    ['apple-touch-icon', '/apple-touch-icon.png', '180x180'],
+    ['icon', '/icon-192.png', '192x192'],
+  ]) {
+    const l = document.createElement('link');
+    l.rel = rel;
+    l.href = base + href;
+    l.setAttribute('sizes', sizes);
+    document.head.appendChild(l);
+  }
+  const title = document.createElement('meta');
+  title.name = 'apple-mobile-web-app-title';
+  title.content = '哈鏌業務';
+  document.head.appendChild(title);
   // 瀏覽器自動填入帳密時會把輸入框塗成淺藍色方塊,改成跟輸入框一樣的深色
   const css = document.createElement('style');
   css.textContent = `
@@ -48,18 +70,11 @@ function applyNetwork(st: Network.NetworkState) {
   if (online && !wasOnline) resumeAll(); // 恢復連線:自動補傳
 }
 
-/** 記錄目前所在的頁面,下次打開 App 時回到這裡 */
-function RouteTracker() {
-  const path = usePathname();
-  const userId = useAppState().sessionUserId;
-  useEffect(() => {
-    if (path && path !== '/') saveLastRoute(path, userId);
-  }, [path, userId]);
-  return null;
-}
-
 export default function RootLayout() {
   const ready = useHydrated();
+  // 開場動畫:只在新開啟時播放(App 冷啟動、網頁關掉後重開);重新整理、從背景切回不播
+  const [intro, setIntro] = useState(isFreshOpen);
+  const endIntro = useCallback(() => setIntro(false), []);
 
   useEffect(() => {
     hydrate().then(() => {
@@ -77,15 +92,25 @@ export default function RootLayout() {
     return () => sub.remove();
   }, []);
 
-  if (!ready) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
+  useEffect(() => {
+    // 網頁新開啟卻停在內頁(瀏覽器還原分頁、書籤存了內頁網址):導回入口頁,由入口頁依身分進首頁
+    if (ready && takeFreshDeepOpen()) setTimeout(() => router.replace('/'), 0);
+  }, [ready]);
 
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'slide_from_right' }} />
-      <RouteTracker />
-      <DialogHost />
-      <ToastHost />
+      {ready ? (
+        <>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'slide_from_right' }} />
+          <DialogHost />
+          <ToastHost />
+        </>
+      ) : (
+        <View style={{ flex: 1, backgroundColor: C.bg }}>{intro ? null : <PageLoader text="載入資料中…" />}</View>
+      )}
+      {/* 開場動畫蓋在最上層,資料在底下同時載入;放在固定位置,載入完成時動畫不會重播 */}
+      {intro ? <IntroSplash onDone={endIntro} /> : null}
     </SafeAreaProvider>
   );
 }

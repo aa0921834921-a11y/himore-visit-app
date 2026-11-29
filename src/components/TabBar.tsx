@@ -27,6 +27,7 @@ type TabBarProps = {
 const TABS: Record<string, { label: string; on: ImageSourcePropType; off: ImageSourcePropType; slot: number }> = {
   home: { label: "首頁", on: NAV.homeOn, off: NAV.homeOff, slot: 0 },
   customers: { label: "客戶", on: NAV.customersOn, off: NAV.customersOff, slot: 1 },
+  pending: { label: "待確認", on: NAV.pending, off: NAV.pending, slot: 3 },
   me: { label: "我的", on: NAV.meOn, off: NAV.meOff, slot: 4 },
 };
 
@@ -41,8 +42,8 @@ const CENTER = 353 / 3;
 const SIDE = 10; // 膠囊左右離螢幕邊緣
 const ICON = 30;
 const BTN = 52; // 記錄按鈕直徑
-const BTN_CY = BODY_TOP + 11; // 記錄按鈕中心的高度
-const SOCKET = 66; // 按鈕底座直徑
+const BTN_CY = BODY_TOP + 6; // 記錄按鈕中心的高度(往上提,下面的「記錄」字才不會壓到底座的發光圈)
+const SOCKET = 62; // 按鈕底座直徑
 const SCREEN_BG = "#081F27"; // 和頁面底部背景同色,膠囊看起來是懸浮的
 
 export function TabBar({ state, navigateToTab }: TabBarProps) {
@@ -78,13 +79,14 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
     </Pressable>
   );
 
-  const tab = (name: string) => {
+  const tab = (name: string, badge = 0) => {
     const t = TABS[name];
     const route = state.routes.find((r) => r.name === name);
     if (!t || !route) return null;
     const on = current === name;
-    return cell(name, t.label, on ? t.on : t.off, on, () => navigateToTab(route.key), 0, name === "customers");
+    return cell(name, t.label, on ? t.on : t.off, on, () => navigateToTab(route.key), badge, name === "customers");
   };
+  const recordOn = current === "record";
 
   // 選取光板:首頁用左端圓角款、我的用右端圓角款、其他用中間款
   const glow = active === undefined ? null : active === 0 ? NAV.glowL : active === 4 ? NAV.glowR : NAV.glowM;
@@ -113,14 +115,14 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
             {tab("home")}
             {tab("customers")}
             <View style={styles.item} />
-            {cell("pending", "待確認", NAV.pending, false, () => router.push("/pending"), pending)}
+            {tab("pending", pending)}
             {tab("me")}
           </View>
-          <Pressable style={[styles.center, { left: width / 2 - 40 }]} onPress={() => router.push("/record/start")} accessibilityRole="button" accessibilityLabel="記錄">
+          <Pressable style={[styles.center, { left: width / 2 - 40 }]} onPress={() => router.navigate({ pathname: "/record", params: { t: String(Date.now()) } })} accessibilityRole="tab" accessibilityState={{ selected: recordOn }} accessibilityLabel="記錄">
             {({ pressed }) => (
               <>
                 <Image source={pressed ? NAV.recordButtonPressed : NAV.recordButton} style={{ width: BTN, height: BTN, transform: [{ scale: pressed ? 0.94 : 1 }] }} />
-                <Txt size={T.tiny} weight="700" color="#CFDCE0" style={{ marginTop: 1 }}>
+                <Txt size={T.tiny} weight={recordOn ? "800" : "700"} color={recordOn ? "#FFC062" : "#CFDCE0"} style={{ marginTop: 6 }}>
                   記錄
                 </Txt>
               </>

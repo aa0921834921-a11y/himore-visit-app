@@ -98,11 +98,11 @@ export default function Home() {
             );
           })
         )}
-        <Button title="+新增臨時拜訪" variant="secondary" small onPress={() => router.push({ pathname: '/record/start', params: { adhoc: '1' } })} style={{ marginTop: SP.md }} />
+        <Button title="+新增臨時拜訪" variant="secondary" small onPress={() => router.navigate({ pathname: '/record', params: { adhoc: '1', t: String(Date.now()) } })} style={{ marginTop: SP.md }} />
       </Card>
 
       <Row style={{ marginTop: SP.md, alignItems: 'stretch' }} gap={SP.md}>
-        <Card style={{ flex: 1 }} tone={pending.length ? 'warn' : 'default'} onPress={() => router.push('/pending')}>
+        <Card style={{ flex: 1 }} tone={pending.length ? 'warn' : 'default'} onPress={() => router.navigate('/pending')}>
           <Icon name="edit" size={22} color={pending.length ? C.yellow : C.text2} />
           <Txt size={T.h3} weight="700" style={{ marginTop: SP.sm }}>
             待確認 {pending.length} 筆

@@ -13,6 +13,8 @@ export default function TabsLayout() {
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar state={props.state} navigateToTab={props.navigateToTab} />}>
       <Tabs.Screen name="home" options={{ title: '首頁' }} />
       <Tabs.Screen name="customers" options={{ title: '客戶' }} />
+      <Tabs.Screen name="record" options={{ title: '記錄' }} />
+      <Tabs.Screen name="pending" options={{ title: '待確認' }} />
       <Tabs.Screen name="me" options={{ title: '我的' }} />
     </Tabs>
   );

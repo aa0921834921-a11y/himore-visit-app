@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { AdminTable, PageTitle, Pager, Panel } from '../../components/admin';
+import { AdminTable, CardStats, PageTitle, Pager, Panel } from '../../components/admin';
 import { Button, Checkbox, Chip, Field, Notice, Row, Segmented, Txt } from '../../components/ui';
 import { CustomerPicker } from '../../components/Pickers';
 import { C, SP, T } from '../../theme';
@@ -10,6 +10,7 @@ import { customerById, salesUsers, userById, visitKindOf } from '../../store/sel
 import { audit } from '../../store/actions';
 import { buildVisitsCsv, saveCsv, VISIT_STATUS_LABEL } from '../../services/export';
 import { fmtShortDate, ymd } from '../../lib/util';
+import type { Visit } from '../../types';
 
 const PAGE = 12;
 
@@ -71,7 +72,10 @@ export default function AdminVisits() {
             <Txt size={T.small} color={C.text2} weight="600" style={{ marginBottom: 6 }}>
               客戶
             </Txt>
-            <Pressable onPress={() => setPick(true)} style={{ height: 46, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(145,167,173,0.75)', justifyContent: 'center', paddingHorizontal: 16, marginBottom: SP.md, backgroundColor: 'rgba(5,20,27,0.92)' }}>
+            <Pressable
+              onPress={() => setPick(true)}
+              style={{ height: 46, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(145,167,173,0.75)', justifyContent: 'center', paddingHorizontal: 16, marginBottom: SP.md, backgroundColor: 'rgba(5,20,27,0.92)' }}
+            >
               <Txt>{customerById(s, customerId)?.name || '全部客戶'}</Txt>
             </Pressable>
           </View>
@@ -112,6 +116,41 @@ export default function AdminVisits() {
         rows={list.slice((page - 1) * PAGE, page * PAGE)}
         keyOf={(r) => r.id}
         onRowPress={(r) => router.push(`/admin/review/${r.id}`)}
+        accent={(r: Visit) => (r.status === 'confirmed' ? (r.review?.comment || r.review?.nextSetId ? C.teal : '#FF8A2A') : r.status === 'failed' ? '#FF5A55' : C.yellow)}
+        card={(r: Visit) => {
+          const answers = r.ai?.answers || [];
+          const miss = answers.filter((x) => x.status !== 'answered').length;
+          const got = answers.filter((x) => x.status === 'answered').length;
+          const eff = r.ai ? visitKindOf(r) === 'effective' : null;
+          const review =
+            r.status !== 'confirmed' ? null : r.review?.nextSetId ? { t: '已排下次題組', tone: 'teal' as const } : r.review?.comment ? { t: '已審閱', tone: 'teal' as const } : { t: '待審閱', tone: 'orange' as const };
+          return (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SP.sm }}>
+                <Txt weight="800" size={T.h3} style={{ flex: 1 }} numberOfLines={2}>
+                  {customerById(s, r.customerId)?.name || '未指定客戶'}
+                </Txt>
+                <Chip label={VISIT_STATUS_LABEL[r.status]} tone={r.status === 'confirmed' ? 'teal' : r.status === 'failed' ? 'red' : 'yellow'} />
+              </View>
+              <Txt size={T.small} color={C.text3} style={{ marginTop: 2 }} numberOfLines={1}>
+                {[fmtShortDate(r.visitAt), userById(s, r.salesId)?.name, r.code].filter(Boolean).join(' ・ ')}
+              </Txt>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: SP.sm }}>
+                {eff !== null ? <Chip label={eff ? '有效拜訪' : '一般拜訪'} tone={eff ? 'teal' : 'yellow'} /> : null}
+                {review ? <Chip label={review.t} tone={review.tone} /> : null}
+              </View>
+              {r.ai && answers.length ? (
+                <CardStats
+                  items={[
+                    { label: '題目已取得', icon: 'check', value: `${got}/${answers.length}`, color: C.teal },
+                    { label: '待補問', icon: 'warn', value: miss ? String(miss) : '齊全', unit: miss ? '題' : undefined, color: miss ? '#FF6B66' : C.teal },
+                    { label: '待辦', icon: 'flag', value: String(r.ai.todos?.length || 0), unit: '項' },
+                  ]}
+                />
+              ) : null}
+            </>
+          );
+        }}
         cols={[
           { key: 'code', title: '拜訪編號', width: 130, render: (r) => r.code },
           { key: 'c', title: '客戶', primary: true, render: (r) => customerById(s, r.customerId)?.name || '未指定' },
@@ -125,7 +164,13 @@ export default function AdminVisits() {
             width: 80,
             render: (r) => {
               const n = (r.ai?.answers || []).filter((x) => x.status === 'uncovered').length;
-              return r.ai ? <Txt size={T.small} weight="700" color={n ? '#FF6B66' : C.teal}>{n ? `${n} 題` : '齊全'}</Txt> : '—';
+              return r.ai ? (
+                <Txt size={T.small} weight="700" color={n ? '#FF6B66' : C.teal}>
+                  {n ? `${n} 題` : '齊全'}
+                </Txt>
+              ) : (
+                '—'
+              );
             },
           },
           {
@@ -144,7 +189,8 @@ export default function AdminVisits() {
 
       <Panel style={{ marginTop: SP.lg }} title="CSV 匯出說明">
         <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.sm }}>
-          CSV 欄位:客戶(編號、名稱、統編、狀態、所屬產業)+拜訪互動(日期、人員、類型、有效/一般拜訪、目的、需求、追蹤事項)+題目與回覆+七大資訊分類各一欄+客戶資料更新、偏好與避免事項、補充內容、附件、確認時間。檔案為 UTF-8,可直接用 Excel 開啟。
+          CSV 欄位:客戶(編號、名稱、統編、狀態、所屬產業)+拜訪互動(日期、人員、類型、有效/一般拜訪、目的、需求、追蹤事項)+題目與回覆+七大資訊分類各一欄+客戶資料更新、偏好與避免事項、補充內容、附件、確認時間。檔案為
+          UTF-8,可直接用 Excel 開啟。
         </Txt>
         <Checkbox checked={restricted} onPress={() => setRestricted(!restricted)} label="包含「限定」敏感度的偏好與避免事項" sub="標為「限定」敏感度的偏好與避免事項,預設不匯出" />
         <Notice tone="gray" icon="sync" text="對外串接(Webhook / API):請到「系統設定 → 對外串接」設定;目前為預留,只排入佇列不實際送出。" />

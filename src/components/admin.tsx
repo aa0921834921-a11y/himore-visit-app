@@ -1,7 +1,8 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { C, R, SP, T } from '../theme';
-import { Txt } from './ui';
+import type { IconName } from '../assets';
+import { Icon, Txt } from './ui';
 
 export function useWide() {
   const { width } = useWindowDimensions();
@@ -35,7 +36,23 @@ function cellNode(v: React.ReactNode, size = T.small) {
 }
 
 /** 手機版:每列一張卡片,第一欄當標題,其餘欄位「標題 值」兩欄排列;空值(—)不顯示 */
-function CardList<Rw>({ cols, rows, keyOf, onRowPress, empty }: { cols: Col<Rw>[]; rows: Rw[]; keyOf: (r: Rw) => string; onRowPress?: (r: Rw) => void; empty: string }) {
+function CardList<Rw>({
+  cols,
+  rows,
+  keyOf,
+  onRowPress,
+  empty,
+  card,
+  accent,
+}: {
+  cols: Col<Rw>[];
+  rows: Rw[];
+  keyOf: (r: Rw) => string;
+  onRowPress?: (r: Rw) => void;
+  empty: string;
+  card?: (r: Rw) => React.ReactNode;
+  accent?: (r: Rw) => string;
+}) {
   if (!rows.length)
     return (
       <View style={[styles.table, { padding: SP.lg }]}>
@@ -47,34 +64,47 @@ function CardList<Rw>({ cols, rows, keyOf, onRowPress, empty }: { cols: Col<Rw>[
   const badges = rest.filter((c) => c.badge && !c.hideOnCard);
   const body = rest.filter((c) => !c.badge && !c.hideOnCard);
   return (
-    <View style={{ gap: SP.sm }}>
-      {rows.map((r) => (
-        <Pressable key={keyOf(r)} disabled={!onRowPress} onPress={() => onRowPress?.(r)} style={({ pressed }) => [styles.card, pressed && onRowPress ? { backgroundColor: 'rgba(20,50,60,0.7)' } : null]}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SP.sm, marginBottom: 6 }}>
-            <View style={{ flex: 1 }}>
-              {(() => {
-                const v = first.render(r);
-                return typeof v === 'string' || typeof v === 'number' ? <Txt weight="700">{v}</Txt> : v;
-              })()}
-            </View>
-            {badges.map((c) => (
-              <View key={c.key}>{cellNode(c.render(r))}</View>
-            ))}
+    <View style={{ gap: SP.md }}>
+      {rows.map((r) => {
+        const a = accent?.(r) || C.teal;
+        return (
+          // 立體:底下墊一層同色的深色底座(露出下緣 5px),上面是整圈配色外框的卡片;按下時卡片往下壓
+          <View key={keyOf(r)} style={[styles.cardBase, { backgroundColor: a + '59', shadowColor: a }]}>
+            <Pressable disabled={!onRowPress} onPress={() => onRowPress?.(r)} style={({ pressed }) => [styles.card, { borderColor: a }, pressed && onRowPress ? { transform: [{ translateY: 3 }] } : null]}>
+              <View pointerEvents="none" style={styles.cardShine} />
+              {card ? (
+                card(r)
+              ) : (
+                <>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SP.sm, marginBottom: 6 }}>
+                    <View style={{ flex: 1 }}>
+                      {(() => {
+                        const v = first.render(r);
+                        return typeof v === 'string' || typeof v === 'number' ? <Txt weight="700">{v}</Txt> : v;
+                      })()}
+                    </View>
+                    {badges.map((c) => (
+                      <View key={c.key}>{cellNode(c.render(r))}</View>
+                    ))}
+                  </View>
+                  {body.map((c) => {
+                    const v = c.render(r);
+                    if (v === null || v === undefined || v === '' || v === '—') return null;
+                    return (
+                      <View key={c.key} style={{ flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 3, gap: SP.sm }}>
+                        <Txt size={T.small} color={C.text3} style={{ width: 88 }}>
+                          {c.title}
+                        </Txt>
+                        <View style={{ flex: 1 }}>{cellNode(v)}</View>
+                      </View>
+                    );
+                  })}
+                </>
+              )}
+            </Pressable>
           </View>
-          {body.map((c) => {
-            const v = c.render(r);
-            if (v === null || v === undefined || v === '' || v === '—') return null;
-            return (
-              <View key={c.key} style={{ flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 3, gap: SP.sm }}>
-                <Txt size={T.small} color={C.text3} style={{ width: 88 }}>
-                  {c.title}
-                </Txt>
-                <View style={{ flex: 1 }}>{cellNode(v)}</View>
-              </View>
-            );
-          })}
-        </Pressable>
-      ))}
+        );
+      })}
     </View>
   );
 }
@@ -87,17 +117,23 @@ export function AdminTable<Rw>({
   onRowPress,
   empty = '沒有資料',
   minWidth = 640,
+  card,
+  accent,
 }: {
   cols: Col<Rw>[];
   rows: Rw[];
   keyOf: (r: Rw) => string;
   onRowPress?: (r: Rw) => void;
   empty?: string;
+  /** 手機版自訂卡片內容;沒給就用欄位自動排列 */
+  card?: (r: Rw) => React.ReactNode;
+  /** 手機卡片外框顏色(#RRGGBB),依狀態配色 */
+  accent?: (r: Rw) => string;
   minWidth?: number;
 }) {
   const wide = useWide();
   const narrow = useNarrow();
-  if (narrow) return <CardList cols={cols} rows={rows} keyOf={keyOf} onRowPress={onRowPress} empty={empty} />;
+  if (narrow) return <CardList cols={cols} rows={rows} keyOf={keyOf} onRowPress={onRowPress} empty={empty} card={card} accent={accent} />;
   const table = (
     <View style={[styles.table, !wide && { minWidth }]}>
       <View style={styles.head}>
@@ -216,7 +252,33 @@ export function Panel({ children, style, title, right }: { children: React.React
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderColor: C.line, borderRadius: R.md, padding: SP.md, backgroundColor: 'rgba(12,30,38,0.6)' },
+  cardBase: {
+    borderRadius: 20,
+    paddingBottom: 5,
+    shadowOpacity: 0.3,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  card: {
+    borderWidth: 2,
+    borderRadius: 20,
+    padding: SP.lg,
+    backgroundColor: C.surface2,
+    overflow: 'hidden',
+  },
+  // 卡片上緣一道淡淡的反光,增加浮起感
+  cardShine: { position: 'absolute', top: 0, left: 0, right: 0, height: 36, backgroundColor: 'rgba(255,255,255,0.035)' },
+  stats: {
+    flexDirection: 'row',
+    marginTop: SP.md,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0,0,0,0.25)',
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
   table: { borderWidth: 1, borderColor: C.line, borderRadius: R.md, overflow: 'hidden', backgroundColor: 'rgba(9,33,43,0.92)' },
   head: { flexDirection: 'row', backgroundColor: C.surface2, borderBottomWidth: 1, borderBottomColor: C.metal },
   row: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#3C4D55', minHeight: 46, alignItems: 'center' },
@@ -226,3 +288,69 @@ const styles = StyleSheet.create({
   pageOn: { backgroundColor: C.teal, borderColor: C.teal },
   panel: { borderWidth: 1, borderColor: C.line, borderRadius: R.lg, padding: SP.lg, backgroundColor: 'rgba(9,33,43,0.85)', marginBottom: SP.lg },
 });
+
+/** 手機卡片底部的數字區:凹陷的圓角底,每格有圖示、大數字、小標籤 */
+export function CardStats({ items }: { items: { label: string; value: string; unit?: string; color?: string; icon?: IconName }[] }) {
+  return (
+    <View style={styles.stats}>
+      {items.map((it, i) => (
+        <View key={it.label} style={{ flex: 1, alignItems: 'center', borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderLeftColor: 'rgba(255,255,255,0.12)' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            {it.icon ? <Icon name={it.icon} size={12} color={C.text3} /> : null}
+            <Txt size={T.tiny + 1} color={C.text3}>
+              {it.label}
+            </Txt>
+          </View>
+          <Txt weight="800" size={T.h2} color={it.color || C.text} numberOfLines={1} style={{ marginTop: 2 }}>
+            {it.value}
+            {it.unit ? (
+              <Txt size={T.tiny + 1} weight="600" color={it.color || C.text2}>
+                {' '}
+                {it.unit}
+              </Txt>
+            ) : null}
+          </Txt>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** 手機卡片左上角的公司縮寫方塊,顏色跟著客戶狀態 */
+export function CardAvatar({ name, tone }: { name: string; tone: 'teal' | 'orange' | 'yellow' | 'gray' }) {
+  const t =
+    name
+      .replace(/(股份)?有限公司|企業社|工業社|公司/g, '')
+      .trim()
+      .slice(0, 2) || '?';
+  const col = { teal: C.teal, orange: '#FF9A40', yellow: C.yellow, gray: '#B9C6CB' }[tone];
+  return (
+    <View style={{ width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: col + '22', borderWidth: 1, borderColor: col + '66' }}>
+      <Txt weight="800" color={col} size={T.body}>
+        {t}
+      </Txt>
+    </View>
+  );
+}
+
+/** 手機卡片上的小標籤列(產業、產品等),超過 max 個顯示 +N */
+export function CardTags({ tags, max = 3 }: { tags: string[]; max?: number }) {
+  if (!tags.length) return null;
+  const shown = tags.slice(0, max);
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: SP.sm }}>
+      {shown.map((t) => (
+        <View key={t} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2 }}>
+          <Txt size={T.tiny + 1} color={C.text2}>
+            {t}
+          </Txt>
+        </View>
+      ))}
+      {tags.length > max ? (
+        <Txt size={T.tiny + 1} color={C.text3} style={{ alignSelf: 'center' }}>
+          +{tags.length - max}
+        </Txt>
+      ) : null}
+    </View>
+  );
+}

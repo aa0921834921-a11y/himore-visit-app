@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
-import { AdminTable, PageTitle, Pager, useNarrow } from '../../components/admin';
+import { AdminTable, CardAvatar, CardStats, CardTags, PageTitle, Pager, useNarrow } from '../../components/admin';
 import { Sheet } from '../../components/Sheet';
 import { Button, Chip, Row, SearchField, Txt } from '../../components/ui';
 import { ContactRow, ContactSheet } from '../../components/ContactSheet';
@@ -12,10 +12,10 @@ import { alertDialog } from '../../components/Dialog';
 import { C, SP, T } from '../../theme';
 import { useAppState } from '../../store/store';
 import { customerById, customerVisitType, industriesOf, lastConfirmedVisit, userById } from '../../store/selectors';
-import { addressOf, machinesText, optionsOf } from '../../store/options';
+import { addressOf, machineCount, machinesText, optionsOf } from '../../store/options';
 import { importCustomers } from '../../store/actions';
 import { readPickedText, saveCsv } from '../../services/export';
-import { fmtDate, parseCsv, toCsv } from '../../lib/util';
+import { daysAgo, fmtDate, parseCsv, toCsv } from '../../lib/util';
 import type { Contact, Customer } from '../../types';
 
 const PAGE = 10;
@@ -291,6 +291,39 @@ export default function AdminCustomers() {
         keyOf={(r) => r.id}
         onRowPress={(r: Customer) => setEditId(r.id)}
         minWidth={900}
+        accent={(r: Customer) => (r.category === '重點客戶' ? '#FF8A2A' : r.category === '潛在客戶' ? C.yellow : C.teal)}
+        card={(r: Customer) => {
+          const l = lastConfirmedVisit(s, r.id);
+          const d = daysAgo(l?.visitAt);
+          const owner = userById(s, r.ownerId)?.name || '未指派';
+          const mc = machineCount(r);
+          const recency =
+            d === null ? { value: '尚未', unit: '拜訪', color: '#FF9A40' } : d === 0 ? { value: '今天', color: C.teal } : { value: String(d), unit: '天前', color: d <= 14 ? C.teal : d <= 45 ? C.yellow : '#FF6B66' };
+          return (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SP.md }}>
+                <CardAvatar name={r.name} tone={r.category === '重點客戶' ? 'orange' : r.category === '潛在客戶' ? 'yellow' : r.category ? 'teal' : 'gray'} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Txt weight="800" size={T.h3} numberOfLines={1}>
+                    {r.name}
+                  </Txt>
+                  <Txt size={T.small} color={C.text3} numberOfLines={1}>
+                    {[r.code, `負責 ${owner}`].filter(Boolean).join(' ・ ')}
+                  </Txt>
+                </View>
+                {r.category ? <Chip label={r.category} tone={r.category === '重點客戶' ? 'orange' : r.category === '潛在客戶' ? 'yellow' : 'teal'} /> : null}
+              </View>
+              <CardTags tags={Array.from(new Set([...(r.customerTypes || []), ...industriesOf(r), ...(r.products || [])]))} max={4} />
+              <CardStats
+                items={[
+                  { label: '射出機', icon: 'machine', value: mc ? String(mc) : '—', unit: mc ? '台' : undefined },
+                  { label: '聯絡人', icon: 'users', value: String(r.contacts.length), unit: '位', color: r.contacts.length ? undefined : '#FF9A40' },
+                  { label: '最近拜訪', icon: 'calendar', ...recency },
+                ]}
+              />
+            </>
+          );
+        }}
         cols={[
           { key: 'name', title: '公司名稱', render: (r) => r.name },
           { key: 'code', title: '客戶編號', width: 100, render: (r) => (narrow ? r.code : <Chip label={r.code} tone="yellow" />) },

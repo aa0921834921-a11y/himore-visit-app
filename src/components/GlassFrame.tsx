@@ -29,6 +29,26 @@ function Slices({ src, c }: { src: Record<string, ImageSourcePropType>; c: numbe
   );
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {!size ? (
+        // 第一次畫面:還沒量到大小,先用彈性排版顯示,避免框先消失一下
+        <>
+          <View style={{ flexDirection: 'row', height: k }}>
+            <Image source={src.tl} style={{ width: k, height: k }} resizeMode="stretch" />
+            <Image source={src.t} style={{ flex: 1, height: k }} resizeMode="stretch" />
+            <Image source={src.tr} style={{ width: k, height: k }} resizeMode="stretch" />
+          </View>
+          <View style={{ flexDirection: 'row', flex: 1 }}>
+            <Image source={src.l} style={{ width: k, height: '100%' }} resizeMode="stretch" />
+            <Image source={src.c} style={{ flex: 1, height: '100%' }} resizeMode="stretch" />
+            <Image source={src.r} style={{ width: k, height: '100%' }} resizeMode="stretch" />
+          </View>
+          <View style={{ flexDirection: 'row', height: k }}>
+            <Image source={src.bl} style={{ width: k, height: k }} resizeMode="stretch" />
+            <Image source={src.b} style={{ flex: 1, height: k }} resizeMode="stretch" />
+            <Image source={src.br} style={{ width: k, height: k }} resizeMode="stretch" />
+          </View>
+        </>
+      ) : null}
       {size
         ? [
             at('tl', 0, 0, k, k),
@@ -49,12 +69,20 @@ function Slices({ src, c }: { src: Record<string, ImageSourcePropType>; c: numbe
 /** 三段拼接的膠囊底圖(左端/中段/右端),同樣對齊像素不留縫 */
 export function Capsule3({ l, m, r, cap }: { l: ImageSourcePropType; m: ImageSourcePropType; r: ImageSourcePropType; cap: number }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const k = px(cap);
   const W = size ? px(size.w) : 0;
   const H = size ? px(size.h) : 0;
+  // 按鈕很窄時,兩端各最多佔一半,不會互相重疊
+  const k = size ? Math.min(px(cap), px(W / 2)) : cap;
   const mw = Math.max(0, W - 2 * k);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {!size ? (
+        <View style={{ flex: 1, flexDirection: 'row' }}>
+          <Image source={l} style={{ width: cap, height: '100%' }} resizeMode="stretch" />
+          <Image source={m} style={{ flex: 1, height: '100%' }} resizeMode="stretch" />
+          <Image source={r} style={{ width: cap, height: '100%' }} resizeMode="stretch" />
+        </View>
+      ) : null}
       {size ? (
         <>
           <Image source={l} style={{ position: 'absolute', left: 0, top: 0, width: k, height: H }} resizeMode="stretch" />

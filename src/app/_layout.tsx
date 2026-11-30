@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { preloadUiImages } from '../lib/preload';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -89,6 +90,7 @@ export default function RootLayout() {
   const endIntro = useCallback(() => setIntro(false), []);
 
   useEffect(() => {
+    preloadUiImages(); // 開場動畫播放時先把所有介面圖片載入好
     hydrate().then(() => {
       cleanupExpiredAudio();
       resumeAll();

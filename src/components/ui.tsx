@@ -114,7 +114,7 @@ export function Button({
       </Txt>
     </View>
   );
-  const base: StyleProp<ViewStyle> = [{ borderRadius: R.pill, overflow: 'hidden', alignSelf: full ? 'stretch' : 'flex-start' }, style];
+  const base: StyleProp<ViewStyle> = [{ borderRadius: R.pill, overflow: 'hidden', alignSelf: full ? 'stretch' : 'flex-start', minWidth: full ? undefined : small ? 120 : 160 }, style];
   return (
     <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} style={({ pressed }) => [base, pressed && !disabled && { transform: [{ scale: 0.985 }], opacity: 0.92 }]}>
       {v === 'primary' ? (

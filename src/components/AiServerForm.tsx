@@ -70,12 +70,13 @@ export function AiServerForm({ onSaved }: { onSaved?: () => void }) {
       ) : null}
       {err ? <Notice tone="red" text={err} /> : null}
 
-      <Row style={{ flexWrap: 'wrap' }} gap={SP.sm}>
-        <Button title="測試連線" small full={false} variant="secondary" loading={busy} disabled={!clean || urlBad} onPress={test} />
+      {/* 兩顆按鈕並排、一樣寬 */}
+      <Row gap={SP.md}>
+        <Button title="測試連線" full={false} variant="secondary" loading={busy} disabled={!clean || urlBad} onPress={test} style={{ flex: 1 }} />
         <Button
           title="儲存"
-          small
           full={false}
+          style={{ flex: 1 }}
           disabled={urlBad}
           onPress={() => {
             updateSettings({ aiServer: clean ? { url: clean, key: key.trim(), diarization: diar } : undefined });

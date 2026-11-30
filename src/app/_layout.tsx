@@ -41,10 +41,22 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
     l.setAttribute('sizes', sizes);
     document.head.appendChild(l);
   }
-  const title = document.createElement('meta');
-  title.name = 'apple-mobile-web-app-title';
-  title.content = '哈鏌業務情報';
-  document.head.appendChild(title);
+  // 從主畫面圖示打開時用全螢幕(像 App 一樣),不會出現瀏覽器的網址列和下方工具列
+  const man = document.createElement('link');
+  man.rel = 'manifest';
+  man.href = base + '/manifest.webmanifest';
+  document.head.appendChild(man);
+  for (const [name, content] of [
+    ['apple-mobile-web-app-title', '哈鏌業務情報'],
+    ['apple-mobile-web-app-capable', 'yes'],
+    ['mobile-web-app-capable', 'yes'],
+    ['apple-mobile-web-app-status-bar-style', 'black'],
+  ]) {
+    const m = document.createElement('meta');
+    m.name = name;
+    m.content = content;
+    document.head.appendChild(m);
+  }
   // 瀏覽器自動填入帳密時會把輸入框塗成淺藍色方塊,改成跟輸入框一樣的深色
   const css = document.createElement('style');
   css.textContent = `

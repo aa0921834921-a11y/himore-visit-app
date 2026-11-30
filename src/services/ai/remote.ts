@@ -1,3 +1,4 @@
+import { attachmentTask } from "./models";
 import { Platform } from "react-native";
 import { getState } from "../../store/store";
 import { truncate, uid } from "../../lib/util";
@@ -328,6 +329,8 @@ export function createRemoteAi(): AiService {
     async transcribe(input: TranscribeInput): Promise<Segment[]> {
       const cfg = need();
       const p = input.onProgress;
+      // 伺服器回報的語音進度:「分辨說話者」是 pyannote,其他是語音轉文字模型
+      const pa = (m: string) => p?.(m, /分辨說話者/.test(m) ? "diar" : "asr");
       const segs: Segment[] = [];
 
       if (
@@ -346,9 +349,9 @@ export function createRemoteAi(): AiService {
         let offset = 0;
         for (let i = 0; i < parts.length; i++) {
           const tag = parts.length > 1 ? `第 ${i + 1}/${parts.length} 段` : "";
-          p?.(`上傳錄音${tag}`);
+          p?.(`上傳錄音${tag}`, "asr");
           const out = await transcribeAudio(cfg, parts[i].uri, (m) =>
-            p?.(tag ? `${tag}:${m}` : m),
+            pa(tag ? `${tag}:${m}` : m),
           );
           out.forEach((x) =>
             segs.push({
@@ -371,8 +374,8 @@ export function createRemoteAi(): AiService {
           const d = items[i];
           let text = d.text.trim();
           if (d.audioUri) {
-            p?.(`轉寫口述 ${i + 1}/${items.length}`);
-            const spoken = (await transcribeAudio(cfg, d.audioUri, p))
+            p?.(`轉寫口述 ${i + 1}/${items.length}`, "asr");
+            const spoken = (await transcribeAudio(cfg, d.audioUri, pa))
               .map((x) => x.text)
               .join("");
             text = [spoken, text].filter(Boolean).join(" ");
@@ -386,7 +389,7 @@ export function createRemoteAi(): AiService {
             });
         }
         if (input.audioUri && !(input.dictation || []).length) {
-          (await transcribeAudio(cfg, input.audioUri, p)).forEach((x) =>
+          (await transcribeAudio(cfg, input.audioUri, pa)).forEach((x) =>
             segs.push({ id: uid("sg"), source: "dictation", text: x.text }),
           );
         }
@@ -410,8 +413,8 @@ export function createRemoteAi(): AiService {
         const sp = sups[i];
         let text = sp.text.trim();
         if (sp.audioUri) {
-          p?.(`轉寫補充口述 ${i + 1}/${sups.length}`);
-          const spoken = (await transcribeAudio(cfg, sp.audioUri, p))
+          p?.(`轉寫補充口述 ${i + 1}/${sups.length}`, "asr");
+          const spoken = (await transcribeAudio(cfg, sp.audioUri, pa))
             .map((x) => x.text)
             .join("");
           text = [spoken, text].filter(Boolean).join(" ");
@@ -426,8 +429,10 @@ export function createRemoteAi(): AiService {
       }
       const atts = input.attachments || [];
       for (let i = 0; i < atts.length; i++) {
-        p?.(`讀取附件 ${i + 1}/${atts.length}`);
-        const text = await extractAttachment(cfg, atts[i], p);
+        const at = attachmentTask(atts[i]);
+        p?.(`讀取附件 ${i + 1}/${atts.length}`, at);
+        // PDF 的掃描頁會改交給視覺模型辨識
+        const text = await extractAttachment(cfg, atts[i], (m) => p?.(m, /掃描頁/.test(m) ? "vision" : at));
         if (text)
           segs.push({
             id: uid("sg"),
@@ -487,7 +492,7 @@ export function createRemoteAi(): AiService {
           glossary: input.glossary,
           visit_date: visitDate,
         },
-        input.onProgress,
+        (m) => input.onProgress?.(m, "llm"),
       );
 
       const sents = splitSentences(input.segments);

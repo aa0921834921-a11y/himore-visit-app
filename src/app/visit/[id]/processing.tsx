@@ -10,6 +10,8 @@ import { C, SP, T } from '../../../theme';
 import { useAppState, useOnline } from '../../../store/store';
 import { customerById, visitById } from '../../../store/selectors';
 import { retryVisit, runPipeline } from '../../../services/processing';
+import { taskInfo, visitTasks } from '../../../services/ai/models';
+import { ai } from '../../../services/ai';
 
 // S08 處理中(T-S08-01~T-S08-14):四階段依實際狀態更新;可離開,完成後提示
 const STAGES = [
@@ -41,19 +43,25 @@ export default function Processing() {
 
   return (
     <Screen bg="process" header={<Header title="處理中" />}>
-      <View style={{ alignItems: 'center', marginTop: SP.xxl, marginBottom: SP.xl }}>
+      <View style={{ alignItems: 'center', marginTop: SP.lg, marginBottom: SP.lg }}>
         {failed ? (
           <View style={styles.halo}>
             <Icon name="warn" size={56} color={C.red} />
           </View>
         ) : (
-          <Loader size={160}>
-            <Icon name="ai" size={56} color={C.teal} />
+          <Loader size={124}>
+            <Icon name="ai" size={46} color={C.teal} />
           </Loader>
         )}
         <Txt size={T.h2} weight="700" style={{ marginTop: SP.lg }}>
           {failed ? '處理失敗' : '拜訪紀錄處理中'}
         </Txt>
+        {/* 目前在工作的模型,放在標題下方最顯眼的位置 */}
+        {!failed && v.aiTask ? (
+          <Txt weight="700" color={C.teal} center style={{ marginTop: SP.xs }}>
+            正在用 {taskInfo(v.aiTask).model} {taskInfo(v.aiTask).label}
+          </Txt>
+        ) : null}
         <Txt color={C.text2} center style={{ marginTop: SP.xs }}>
           {failed ? '內容已保存在手機中,可以重試' : '可離開此頁,完成後會通知您'}
         </Txt>
@@ -89,6 +97,37 @@ export default function Processing() {
         })}
       </Card>
 
+      {/* AI 模型分工:這筆拜訪用到哪些模型、現在是哪一個在工作 */}
+      {!failed ? (
+        <Card style={{ marginTop: SP.md }}>
+          <Txt weight="700">AI 模型分工</Txt>
+          <Txt size={T.small} color={C.text3} style={{ marginTop: 2, marginBottom: SP.xs }}>
+            {ai.isMock ? '示範模式:模擬各模型的工作流程' : '在自建 AI 伺服器上執行,錄音與照片不經過雲端 AI 服務'}
+          </Txt>
+          {visitTasks(v).map((t, i) => {
+            const info = taskInfo(t);
+            const done = (v.aiDone || []).includes(t) || v.stage > 4;
+            const active = !done && v.aiTask === t;
+            return (
+              <View key={t} style={[styles.model, i > 0 && styles.stageBorder, active && styles.modelActive]}>
+                <View style={[styles.modelIcon, active && { borderColor: C.teal }]}>
+                  <Icon name={info.icon} size={18} color={active ? C.teal : done ? C.text2 : C.text3} />
+                </View>
+                <View style={{ flex: 1, marginLeft: SP.md }}>
+                  <Txt size={T.small} weight="700" color={active || done ? C.text : C.text3}>
+                    {active ? `正在用 ${info.model} ${info.label}` : `${info.label}・${info.model}`}
+                  </Txt>
+                  <Txt size={T.tiny} color={active ? C.teal : C.text3} numberOfLines={1}>
+                    {info.maker}
+                  </Txt>
+                </View>
+                {active ? <Loader size={20} /> : done ? <Image source={STATE.done} style={{ width: 20, height: 20 }} /> : <Txt size={T.tiny} color={C.text3}>等待</Txt>}
+              </View>
+            );
+          })}
+        </Card>
+      ) : null}
+
       {waitingNet ? <Notice tone="yellow" icon="offline" text={online ? '準備上傳…' : '目前離線。紀錄已存在手機,恢復連線後會自動上傳並繼續處理。'} /> : null}
       {failed ? (
         <>
@@ -105,5 +144,8 @@ export default function Processing() {
 const styles = StyleSheet.create({
   halo: { width: 120, height: 120, borderRadius: 60, borderWidth: 1, borderColor: C.tealLine, backgroundColor: 'rgba(0,214,198,0.08)', alignItems: 'center', justifyContent: 'center' },
   stage: { flexDirection: 'row', alignItems: 'center', paddingVertical: SP.md },
+  model: { flexDirection: 'row', alignItems: 'center', paddingVertical: SP.sm, paddingHorizontal: SP.xs, borderRadius: 10 },
+  modelActive: { backgroundColor: 'rgba(0,214,198,0.08)' },
+  modelIcon: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: C.lineSoft, alignItems: 'center', justifyContent: 'center' },
   stageBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.lineSoft },
 });

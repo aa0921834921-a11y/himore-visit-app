@@ -3,6 +3,9 @@ import { canUpload, getState, showToast } from '../store/store';
 import { patchVisit, updateSettings } from '../store/actions';
 import { customerById, setById, visitQuestionItems } from '../store/selectors';
 import { sleep } from '../lib/util';
+import { checkServer, serverConfig } from './ai/remote';
+import { setModelHealth, taskInfo, visitTasks } from './ai/models';
+import type { AiTask } from '../types';
 
 // 處理流程:上傳 → 轉文字 → 整理重點 → 題庫比對。依實際狀態更新,業務可離開頁面,完成後跳出提示。
 // POC 沒有伺服器,「上傳」只在有網路時標記完成;沒網路就先存在手機,恢復連線後自動補傳。
@@ -30,7 +33,26 @@ export async function runPipeline(visitId: string): Promise<void> {
     if (!v) return;
     const s = getState();
     const mock = ai.isMock;
-    const note = (m: string) => patchVisit(visitId, { stageNote: m });
+    // 進度訊息+目前在工作的模型(換到下一個模型時,前一個標為完成)
+    const note = (m: string, t?: AiTask) =>
+      patchVisit(visitId, (x) => ({
+        ...x,
+        stageNote: m,
+        ...(t
+          ? { aiTask: t, aiDone: x.aiTask && x.aiTask !== t ? Array.from(new Set([...(x.aiDone || []), x.aiTask])) : x.aiDone }
+          : {}),
+      }));
+    patchVisit(visitId, { aiTask: undefined, aiDone: [] });
+    // 取得 AI 伺服器實際使用的模型名稱(顯示在處理中畫面)
+    const cfg = serverConfig();
+    if (!mock && cfg) checkServer(cfg).then(setModelHealth).catch(() => {});
+    // 示範模式沒有真的模型,依序模擬各模型工作,讓畫面呈現完整流程
+    if (mock) {
+      for (const t of visitTasks(v).filter((x) => x !== 'llm')) {
+        note(`${taskInfo(t).label}中`, t);
+        await sleep(1100);
+      }
+    }
     const segments = await ai.transcribe({
       onProgress: note,
       source: v.source,
@@ -48,8 +70,8 @@ export async function runPipeline(visitId: string): Promise<void> {
     patchVisit(visitId, (x) => ({ ...x, stageNote: undefined, raw: { ...x.raw, segments } }));
     if (!segments.length) throw new Error('沒有轉出任何文字,請確認錄音有聲音或補充文字後重試');
 
-    // 3 整理重點
-    patchVisit(visitId, { stage: 3 });
+    // 3 整理重點(語音、照片、文件都完成了,接下來交給語言模型)
+    patchVisit(visitId, (x) => ({ ...x, stage: 3, aiTask: 'llm', aiDone: visitTasks(x).filter((t) => t !== 'llm') }));
     if (mock) await sleep(1100);
     if (getState().settings.simulateFailureNext) {
       updateSettings({ simulateFailureNext: false });
@@ -96,6 +118,8 @@ export async function runPipeline(visitId: string): Promise<void> {
       ...x,
       stage: 5,
       stageNote: undefined,
+      aiTask: undefined,
+      aiDone: undefined,
       status: 'pending_confirm',
       ai: result,
       customerId: x.customerId || result.suggestedCustomerId,

@@ -155,6 +155,9 @@ export interface DictationAnswer {
   reason?: string;
 }
 
+/** AI 模型分工:語音轉文字、分辨說話者、照片辨識、文件讀取、整理分析 */
+export type AiTask = 'asr' | 'diar' | 'vision' | 'doc' | 'llm';
+
 export interface Attachment {
   id: string;
   kind: 'photo' | 'file';
@@ -348,6 +351,8 @@ export interface Visit {
   upload: UploadState;
   stage: number; // 0 未開始、1 上傳、2 轉文字、3 整理、4 題庫比對、5 完成
   stageNote?: string; // 本機 AI 伺服器回報的處理進度
+  aiTask?: AiTask; // 目前正在工作的 AI 模型(處理中畫面顯示用)
+  aiDone?: AiTask[]; // 已完成的 AI 模型工作
   error?: string;
   raw: RawContent;
   ai?: AnalysisResult; // AI 草稿,確認前不得出現在客戶檔案

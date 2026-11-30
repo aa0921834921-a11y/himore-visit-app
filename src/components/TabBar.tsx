@@ -49,7 +49,13 @@ const SCREEN_BG = "#081F27"; // 和頁面底部背景同色,膠囊看起來是�
 export function TabBar({ state, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const [width, setWidth] = useState(0);
-  const current = state.routes[state.index]?.name;
+  // 按下的瞬間就先切換橘色選取(不等新頁面載入完);導覽完成後以實際所在分頁為準
+  const [target, setTarget] = useState<{ name: string; from: number } | null>(null);
+  const current = target && target.from === state.index ? target.name : state.routes[state.index]?.name;
+  const go = (name: string, fn: () => void) => {
+    setTarget({ name, from: state.index });
+    fn();
+  };
   const s = useAppState();
   const me = currentUser(s);
   const pending = me ? pendingConfirmVisits(s, me.id).length : 0;
@@ -57,12 +63,14 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
   const cw = width / 5;
 
   // 客戶圖示是扁的(三個人並排),寬度放大一些,看起來才跟其他圖示一樣大
-  const cell = (key: string, label: string, src: ImageSourcePropType, on: boolean, onPress: () => void, badge = 0, wide = false) => (
+  // 選取/未選取兩張圖都先放好(只切換顯示),切換時不用等圖片載入
+  const cell = (key: string, label: string, srcOn: ImageSourcePropType, srcOff: ImageSourcePropType, on: boolean, onPress: () => void, badge = 0, wide = false) => (
     <Pressable key={key} style={styles.item} onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label},${badge} 筆` : label}>
       {({ pressed }) => (
         <>
           <View style={{ transform: [{ scale: pressed ? 0.9 : 1 }] }}>
-            <Image source={src} style={{ width: wide ? ICON * 1.3 : ICON, height: ICON }} resizeMode="contain" />
+            <Image source={srcOff} style={{ width: wide ? ICON * 1.3 : ICON, height: ICON, opacity: on ? 0 : 1 }} resizeMode="contain" />
+            <Image source={srcOn} style={{ position: "absolute", left: 0, top: 0, width: wide ? ICON * 1.3 : ICON, height: ICON, opacity: on ? 1 : 0 }} resizeMode="contain" />
             {badge > 0 ? (
               <View style={styles.badge}>
                 <Txt size={10} weight="800" color={C.white}>
@@ -84,13 +92,13 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
     const route = state.routes.find((r) => r.name === name);
     if (!t || !route) return null;
     const on = current === name;
-    return cell(name, t.label, on ? t.on : t.off, on, () => navigateToTab(route.key), badge, name === "customers");
+    return cell(name, t.label, t.on, t.off, on, () => go(name, () => navigateToTab(route.key)), badge, name === "customers");
   };
   const recordOn = current === "record";
 
-  // 選取光板:首頁用左端圓角款、我的用右端圓角款、其他用中間款
-  const glow = active === undefined ? null : active === 0 ? NAV.glowL : active === 4 ? NAV.glowR : NAV.glowM;
-  const glowLeft = active === undefined ? 0 : active === 0 ? 1 : active === 4 ? width - cw - 1 : cw * active - 2;
+  // 選取光板:首頁用左端圓角款、我的用右端圓角款、其他用中間款(三張都先放好,只切換顯示)
+  const glowStyle = (left: number, show: boolean) => ({ position: "absolute" as const, left, top: BODY_TOP + 1, width: cw + 1, height: BODY_H - 2, opacity: show ? 1 : 0 });
+  const midSlot = active === 1 || active === 3 ? active : 1;
 
   return (
     <View style={styles.outer}>
@@ -105,8 +113,12 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
             <Image source={NAV.barR} style={{ width: CAP_R, height: BAR_H }} resizeMode="stretch" />
           </View>
           {/* 選取中分頁的光板 */}
-          {glow && width ? (
-            <Image source={glow} pointerEvents="none" style={{ position: "absolute", left: glowLeft, top: BODY_TOP + 1, width: cw + 1, height: BODY_H - 2 }} resizeMode="stretch" />
+          {width ? (
+            <>
+              <Image source={NAV.glowL} pointerEvents="none" style={glowStyle(1, active === 0)} resizeMode="stretch" />
+              <Image source={NAV.glowM} pointerEvents="none" style={glowStyle(cw * midSlot - 2, active === 1 || active === 3)} resizeMode="stretch" />
+              <Image source={NAV.glowR} pointerEvents="none" style={glowStyle(width - cw - 1, active === 4)} resizeMode="stretch" />
+            </>
           ) : null}
           {/* 記錄按鈕底座 */}
           {width ? <Image source={NAV.socket} pointerEvents="none" style={{ position: "absolute", left: width / 2 - SOCKET / 2, top: BTN_CY - SOCKET / 2, width: SOCKET, height: SOCKET }} /> : null}
@@ -118,10 +130,13 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
             {tab("pending", pending)}
             {tab("me")}
           </View>
-          <Pressable style={[styles.center, { left: width / 2 - 40 }]} onPress={() => router.navigate({ pathname: "/record", params: { t: String(Date.now()) } })} accessibilityRole="tab" accessibilityState={{ selected: recordOn }} accessibilityLabel="記錄">
+          <Pressable style={[styles.center, { left: width / 2 - 40 }]} onPress={() => go("record", () => router.navigate({ pathname: "/record", params: { t: String(Date.now()) } }))} accessibilityRole="tab" accessibilityState={{ selected: recordOn }} accessibilityLabel="記錄">
             {({ pressed }) => (
               <>
-                <Image source={pressed ? NAV.recordButtonPressed : NAV.recordButton} style={{ width: BTN, height: BTN, transform: [{ scale: pressed ? 0.94 : 1 }] }} />
+                <View style={{ width: BTN, height: BTN, transform: [{ scale: pressed ? 0.94 : 1 }] }}>
+                  <Image source={NAV.recordButton} style={{ width: BTN, height: BTN, opacity: pressed ? 0 : 1 }} />
+                  <Image source={NAV.recordButtonPressed} style={{ position: "absolute", left: 0, top: 0, width: BTN, height: BTN, opacity: pressed ? 1 : 0 }} />
+                </View>
                 <Txt size={T.tiny} weight={recordOn ? "800" : "700"} color={recordOn ? "#FFC062" : "#CFDCE0"} style={{ marginTop: 6 }}>
                   記錄
                 </Txt>

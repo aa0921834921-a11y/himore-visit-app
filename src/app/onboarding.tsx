@@ -3,7 +3,7 @@ import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { requestRecordingPermissionsAsync } from 'expo-audio';
 import { Header, Screen } from '../components/Screen';
-import { GlassFrame } from '../components/GlassFrame';
+import { Capsule3, GlassFrame } from '../components/GlassFrame';
 import { BigOrangeButton } from '../components/ListUI';
 import { Row, Toggle, Txt } from '../components/ui';
 import { BRAND, HOME_UI, LIST, ONB, RUI } from '../assets';
@@ -104,11 +104,7 @@ export default function Onboarding() {
                 </Txt>
               ) : (
                 <Pressable onPress={askMic} style={styles.allow} accessibilityRole="button" accessibilityLabel="允許使用麥克風">
-                  <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
-                    <Image source={LIST.fieldL} style={{ width: 28, height: '100%' }} resizeMode="stretch" />
-                    <Image source={LIST.fieldM} style={{ flex: 1, height: '100%' }} resizeMode="stretch" />
-                    <Image source={LIST.fieldR} style={{ width: 28, height: '100%' }} resizeMode="stretch" />
-                  </View>
+                  <Capsule3 l={LIST.fieldL} m={LIST.fieldM} r={LIST.fieldR} cap={30} />
                   <Image source={RUI.mic} style={{ width: 22, height: 22 }} />
                   <Txt weight="800" style={{ flex: 1, textAlign: 'center' }}>
                     允許使用麥克風

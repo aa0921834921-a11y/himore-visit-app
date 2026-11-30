@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   Image,
+  PixelRatio,
   ImageSourcePropType,
   Platform,
   Pressable,
@@ -40,6 +41,7 @@ const CAP_L = 213 / 3;
 const CAP_R = 214 / 3;
 const CENTER = 353 / 3;
 
+const px = (v: number) => PixelRatio.roundToNearestPixel(v);
 const SIDE = 10; // 膠囊左右離螢幕邊緣
 const ICON = 30;
 const BTN = 52; // 記錄按鈕直徑
@@ -105,13 +107,30 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
       <View style={[styles.frame, { paddingBottom: Math.max(insets.bottom - 8, 2) }]}>
         <View style={styles.bar} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
           {/* 底板(5 段拼接) */}
-          <View style={styles.plate} pointerEvents="none">
-            <Image source={NAV.barL} style={{ width: CAP_L, height: BAR_H }} resizeMode="stretch" />
-            <Image source={NAV.barLS} style={{ flex: 1, height: BAR_H }} resizeMode="stretch" />
-            <Image source={NAV.barC} style={{ width: CENTER, height: BAR_H }} resizeMode="stretch" />
-            <Image source={NAV.barRS} style={{ flex: 1, height: BAR_H }} resizeMode="stretch" />
-            <Image source={NAV.barR} style={{ width: CAP_R, height: BAR_H }} resizeMode="stretch" />
-          </View>
+          {/* 每段位置對齊螢幕像素,接縫不會出現細線 */}
+          {width ? (
+            <View style={styles.plate} pointerEvents="none">
+              {(() => {
+                const W = px(width);
+                const l = px(CAP_L);
+                const r = px(CAP_R);
+                const c = px(CENTER);
+                const cx = px((W - c) / 2);
+                const seg = (src: ImageSourcePropType, left: number, w: number) => (
+                  <Image source={src} style={{ position: 'absolute', left, top: 0, width: Math.max(0, w), height: BAR_H }} resizeMode="stretch" />
+                );
+                return (
+                  <>
+                    {seg(NAV.barL, 0, l)}
+                    {seg(NAV.barLS, l, cx - l)}
+                    {seg(NAV.barC, cx, c)}
+                    {seg(NAV.barRS, cx + c, W - r - cx - c)}
+                    {seg(NAV.barR, W - r, r)}
+                  </>
+                );
+              })()}
+            </View>
+          ) : null}
           {/* 選取中分頁的光板 */}
           {width ? (
             <>

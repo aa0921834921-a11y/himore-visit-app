@@ -6,7 +6,7 @@ import { Chip, Icon, Row, Txt } from '../../components/ui';
 import { Loader } from '../../components/Loader';
 import { NetworkBanner } from '../../components/Banners';
 import { BRAND, HOME, HOME_UI } from '../../assets';
-import { GlassFrame } from '../../components/GlassFrame';
+import { Capsule3, GlassFrame } from '../../components/GlassFrame';
 import { C, R, SP, T } from '../../theme';
 import { useAppState, useOnline } from '../../store/store';
 import {
@@ -196,11 +196,7 @@ export default function Home() {
 function GlassChip({ label }: { label: string }) {
   return (
     <View style={styles.chip}>
-      <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
-        <Image source={HOME_UI.chipL} style={{ width: 20, height: '100%' }} resizeMode="stretch" />
-        <Image source={HOME_UI.chipM} style={{ flex: 1, height: '100%' }} resizeMode="stretch" />
-        <Image source={HOME_UI.chipR} style={{ width: 20, height: '100%' }} resizeMode="stretch" />
-      </View>
+      <Capsule3 l={HOME_UI.chipL} m={HOME_UI.chipM} r={HOME_UI.chipR} cap={20} />
       <Image source={HOME_UI.calendar} style={{ width: 15, height: 15 }} />
       <Txt size={T.small} weight="700" color="#DDE7EA">
         {label}
@@ -215,15 +211,11 @@ function OrangeButton({ title, onPress }: { title: string; onPress: () => void }
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ marginTop: SP.md }}>
       {({ pressed }) => (
         <View style={styles.obtn}>
-          <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', opacity: pressed ? 0 : 1 }]}>
-            <Image source={HOME.btnL} style={styles.obCap} resizeMode="stretch" />
-            <Image source={HOME.btnM} style={styles.obMid} resizeMode="stretch" />
-            <Image source={HOME.btnR} style={styles.obCap} resizeMode="stretch" />
+          <View style={[StyleSheet.absoluteFill, { opacity: pressed ? 0 : 1 }]}>
+            <Capsule3 l={HOME.btnL} m={HOME.btnM} r={HOME.btnR} cap={BTN_H * (170 / 150)} />
           </View>
-          <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', opacity: pressed ? 1 : 0 }]}>
-            <Image source={HOME.btnPL} style={styles.obCap} resizeMode="stretch" />
-            <Image source={HOME.btnPM} style={styles.obMid} resizeMode="stretch" />
-            <Image source={HOME.btnPR} style={styles.obCap} resizeMode="stretch" />
+          <View style={[StyleSheet.absoluteFill, { opacity: pressed ? 1 : 0 }]}>
+            <Capsule3 l={HOME.btnPL} m={HOME.btnPM} r={HOME.btnPR} cap={BTN_H * (170 / 150)} />
           </View>
           <Row gap={SP.sm} style={{ paddingBottom: 3 }}>
             <Txt size={26} weight="800" color={C.white} style={{ marginTop: -3 }}>
@@ -282,7 +274,7 @@ const styles = StyleSheet.create({
   miniIcon: { width: 40, height: 40 },
   obtn: { height: BTN_H, alignItems: 'center', justifyContent: 'center', marginHorizontal: SP.lg },
   obCap: { width: BTN_H * (170 / 150), height: BTN_H },
-  obMid: { flex: 1, height: BTN_H },
+  obMid: { flex: 1, height: BTN_H, marginHorizontal: -1 },
   obArrow: { position: 'absolute', right: 30, top: (BTN_H - 30) / 2 - 2 },
   visitRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: SP.md, gap: SP.sm },
   visitRowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.lineSoft },

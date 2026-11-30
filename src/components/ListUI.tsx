@@ -3,20 +3,14 @@ import { Image, ImageSourcePropType, Platform, Pressable, StyleProp, StyleSheet,
 import { HOME, HOME_UI, LIST, RUI } from '../assets';
 import { C, SP, T } from '../theme';
 import { Txt } from './ui';
-import { GlassFrame } from './GlassFrame';
+import { Capsule3, GlassFrame } from './GlassFrame';
 
 // 客戶頁等清單頁的元件,全部使用 GPT 設計稿的素材:
 // 膠囊框與標籤是「左端/中段/右端」三段拼接,寬度任意都不變形。
 
-/** 三段拼接的膠囊底圖 */
-function Capsule({ l, m, r, cap }: { l: ImageSourcePropType; m: ImageSourcePropType; r: ImageSourcePropType; cap: number }) {
-  return (
-    <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]} pointerEvents="none">
-      <Image source={l} style={{ width: cap, height: '100%' }} resizeMode="stretch" />
-      <Image source={m} style={{ flex: 1, height: '100%' }} resizeMode="stretch" />
-      <Image source={r} style={{ width: cap, height: '100%' }} resizeMode="stretch" />
-    </View>
-  );
+/** 三段拼接的膠囊底圖(對齊像素,不留縫) */
+function Capsule(props: { l: ImageSourcePropType; m: ImageSourcePropType; r: ImageSourcePropType; cap: number }) {
+  return <Capsule3 {...props} />;
 }
 
 /** 頁面標題:橘色豎線+標題,右邊可放按鈕 */

@@ -1,8 +1,9 @@
-import React from 'react';
-import { Image, ImageSourcePropType, ImageStyle, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import React, { useState } from 'react';
+import { Image, ImageSourcePropType, PixelRatio, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { FRAME } from '../assets';
 
 // 玻璃框:GPT 畫的卡片框切成九宮格,四角固定大小、四邊與中間依卡片大小伸縮。
+// 每一塊的位置都對齊螢幕像素,放大看也不會出現接縫。
 // 框圖外圍有一圈青色光暈(glow),元件用負 margin 把光暈推到原本版面外,卡片「看得到的邊」仍對齊版面。
 
 type Kind = keyof typeof FRAME;
@@ -13,25 +14,54 @@ const SPEC: Record<Kind, { corner: number; glowX: number; glowY: number; radius:
   rowOn: { corner: 36.45, glowX: 5.1, glowY: 8.1, radius: 18 }, // 選中的清單列(橘色)
 };
 
+/** 對齊到螢幕實際像素,相鄰小圖剛好接在一起(不留縫、也不重疊) */
+const px = (v: number) => PixelRatio.roundToNearestPixel(v);
+
 function Slices({ src, c }: { src: Record<string, ImageSourcePropType>; c: number }) {
-  const img = (k: string, st: ImageStyle) => <Image source={src[k]} style={st} resizeMode="stretch" />;
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const k = px(c);
+  const W = size ? px(size.w) : 0;
+  const H = size ? px(size.h) : 0;
+  const mw = Math.max(0, W - 2 * k);
+  const mh = Math.max(0, H - 2 * k);
+  const at = (key: string, left: number, top: number, width: number, height: number) => (
+    <Image key={key} source={src[key]} style={{ position: 'absolute', left, top, width, height }} resizeMode="stretch" />
+  );
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <View style={{ flexDirection: 'row', height: c }}>
-        {img('tl', { width: c, height: c })}
-        {img('t', { flex: 1, height: c })}
-        {img('tr', { width: c, height: c })}
-      </View>
-      <View style={{ flexDirection: 'row', flex: 1 }}>
-        {img('l', { width: c, height: '100%' })}
-        {img('c', { flex: 1, height: '100%' })}
-        {img('r', { width: c, height: '100%' })}
-      </View>
-      <View style={{ flexDirection: 'row', height: c }}>
-        {img('bl', { width: c, height: c })}
-        {img('b', { flex: 1, height: c })}
-        {img('br', { width: c, height: c })}
-      </View>
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {size
+        ? [
+            at('tl', 0, 0, k, k),
+            at('t', k, 0, mw, k),
+            at('tr', k + mw, 0, k, k),
+            at('l', 0, k, k, mh),
+            at('c', k, k, mw, mh),
+            at('r', k + mw, k, k, mh),
+            at('bl', 0, k + mh, k, k),
+            at('b', k, k + mh, mw, k),
+            at('br', k + mw, k + mh, k, k),
+          ]
+        : null}
+    </View>
+  );
+}
+
+/** 三段拼接的膠囊底圖(左端/中段/右端),同樣對齊像素不留縫 */
+export function Capsule3({ l, m, r, cap }: { l: ImageSourcePropType; m: ImageSourcePropType; r: ImageSourcePropType; cap: number }) {
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const k = px(cap);
+  const W = size ? px(size.w) : 0;
+  const H = size ? px(size.h) : 0;
+  const mw = Math.max(0, W - 2 * k);
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {size ? (
+        <>
+          <Image source={l} style={{ position: 'absolute', left: 0, top: 0, width: k, height: H }} resizeMode="stretch" />
+          <Image source={m} style={{ position: 'absolute', left: k, top: 0, width: mw, height: H }} resizeMode="stretch" />
+          <Image source={r} style={{ position: 'absolute', left: k + mw, top: 0, width: k, height: H }} resizeMode="stretch" />
+        </>
+      ) : null}
     </View>
   );
 }

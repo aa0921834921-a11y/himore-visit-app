@@ -1,3 +1,5 @@
+import { Capsule3 } from './GlassFrame';
+import { LIST } from '../assets';
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Button, Chip, Field, Icon, Row, Txt } from './ui';
@@ -11,7 +13,7 @@ import { optionsOf } from '../store/options';
 import { addContact, moveContact, removeContact, updateContact } from '../store/actions';
 import type { Contact } from '../types';
 
-const selectBox = { flexDirection: 'row' as const, alignItems: 'center' as const, borderWidth: 1, borderColor: 'rgba(145,167,173,0.75)', borderRadius: R.pill, paddingHorizontal: SP.lg, height: 48, marginBottom: SP.md };
+const selectBox = { flexDirection: 'row' as const, alignItems: 'center' as const, paddingHorizontal: SP.lg, height: 52, marginBottom: SP.md };
 
 const EMPTY: Omit<Contact, 'id'> = { name: '', title: '', department: '', phone: '', email: '', decisionRole: undefined, note: '' };
 
@@ -92,6 +94,7 @@ function Inner({ customerId, contact, onClose }: { customerId: string; contact?:
               角色
             </Txt>
             <Pressable onPress={() => setRoleOpen(!roleOpen)} style={selectBox}>
+              <Capsule3 l={LIST.inputL} m={LIST.inputM} r={LIST.inputR} cap={26} />
               <Txt style={{ flex: 1 }} color={f.decisionRole ? C.text : C.text3} numberOfLines={1}>
                 {f.decisionRole || '請選擇'}
               </Txt>
@@ -103,6 +106,7 @@ function Inner({ customerId, contact, onClose }: { customerId: string; contact?:
               所屬公司
             </Txt>
             <Pressable onPress={() => setPick(true)} style={selectBox}>
+              <Capsule3 l={LIST.inputL} m={LIST.inputM} r={LIST.inputR} cap={26} />
               <Txt style={{ flex: 1 }} numberOfLines={1}>
                 {customerById(s, companyId)?.name || '選擇公司'}
               </Txt>

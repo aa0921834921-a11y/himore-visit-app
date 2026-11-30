@@ -16,7 +16,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, SP, T } from '../theme';
 import { Loader } from './Loader';
-import { CTL, ICON, IconName, LIST } from '../assets';
+import { CTL, HOME, HOME_UI, ICON, IconName, LIST } from '../assets';
+import { Capsule3, GlassFrame } from './GlassFrame';
 
 // ---------- 文字 ----------
 type TxtProps = React.ComponentProps<typeof Text> & {
@@ -116,9 +117,20 @@ export function Button({
   const base: StyleProp<ViewStyle> = [{ borderRadius: R.pill, overflow: 'hidden', alignSelf: full ? 'stretch' : 'flex-start' }, style];
   return (
     <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} style={({ pressed }) => [base, pressed && !disabled && { transform: [{ scale: 0.985 }], opacity: 0.92 }]}>
-      {v === 'primary' || v === 'danger' || v === 'locked' ? (
+      {v === 'primary' ? (
+        <View style={{ height: h }}>
+          {/* GPT 設計稿的橘色膠囊按鈕(三段拼接,寬度任意不變形) */}
+          <Capsule3 l={HOME.btnL} m={HOME.btnM} r={HOME.btnR} cap={h * (170 / 150)} />
+          {inner}
+        </View>
+      ) : v === 'secondary' ? (
+        <View style={{ height: h }}>
+          <Capsule3 l={LIST.inputL} m={LIST.inputM} r={LIST.inputR} cap={h / 2} />
+          {inner}
+        </View>
+      ) : v === 'danger' || v === 'locked' ? (
         <LinearGradient
-          colors={v === 'primary' ? ['#FF9C3A', '#FF7A00', '#D94C00'] : v === 'danger' ? ['#F2554F', '#E53935', '#A81412'] : ['#7D8E95', '#5E6F76', '#47575E']}
+          colors={v === 'danger' ? ['#F2554F', '#E53935', '#A81412'] : ['#7D8E95', '#5E6F76', '#47575E']}
           start={{ x: 0, y: 0 }}
           end={{ x: 0, y: 1 }}
           style={{ borderRadius: R.pill, borderWidth: v === 'locked' ? 1 : 0, borderColor: 'rgba(201,211,214,0.6)' }}
@@ -126,7 +138,7 @@ export function Button({
           {inner}
         </LinearGradient>
       ) : (
-        <View style={[{ borderRadius: R.pill }, v === 'secondary' ? styles.btnSecondary : null]}>{inner}</View>
+        <View style={{ borderRadius: R.pill }}>{inner}</View>
       )}
     </Pressable>
   );
@@ -194,7 +206,6 @@ export function Segmented<T extends string>({ options, value, onChange, style }:
 // ---------- 輸入框(C-007~C-010、C-030)----------
 export function Field({ label, error, hint, multiline, style, inputStyle, right, ...rest }: TextInputProps & { label?: string; error?: string; hint?: string; inputStyle?: StyleProp<TextStyle>; right?: React.ReactNode }) {
   const [focus, setFocus] = useState(false);
-  const borderColor = error ? C.red : focus ? C.teal : 'rgba(145,167,173,0.75)';
   return (
     <View style={[{ marginBottom: SP.md }, style as StyleProp<ViewStyle>]}>
       {label ? (
@@ -202,7 +213,17 @@ export function Field({ label, error, hint, multiline, style, inputStyle, right,
           {label}
         </Txt>
       ) : null}
-      <View style={[styles.field, multiline ? styles.fieldMulti : null, { borderColor }]}>
+      {/* 單行:GPT 玻璃膠囊框;多行:GPT 清單玻璃框;錯誤時外加紅色細框 */}
+      <View style={[styles.field, multiline ? styles.fieldMulti : null, { borderColor: error ? C.red : focus ? 'rgba(0,229,255,0.55)' : 'transparent', backgroundColor: 'transparent' }]}>
+        {multiline ? (
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <GlassFrame kind="row" padding={0} style={{ flex: 1 }}>
+              <View />
+            </GlassFrame>
+          </View>
+        ) : (
+          <Capsule3 l={LIST.inputL} m={LIST.inputM} r={LIST.inputR} cap={26} />
+        )}
         <TextInput
           placeholderTextColor={C.text3}
           {...rest}
@@ -234,7 +255,8 @@ export function Field({ label, error, hint, multiline, style, inputStyle, right,
 
 export function SearchField({ value, onChangeText, placeholder, style }: { value: string; onChangeText: (s: string) => void; placeholder: string; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[styles.field, { borderColor: 'rgba(145,167,173,0.75)', paddingLeft: 14 }, style]}>
+    <View style={[styles.field, { borderColor: 'transparent', backgroundColor: 'transparent', paddingLeft: 18 }, style]}>
+      <Capsule3 l={LIST.inputL} m={LIST.inputM} r={LIST.inputR} cap={26} />
       <Icon name="search" size={18} color={C.text2} />
       <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={C.text3} style={[styles.input, { paddingLeft: 10 }]} returnKeyType="search" />
       {value ? <IconButton name="trash" size={16} color={C.text3} onPress={() => onChangeText('')} label="清除搜尋" /> : null}
@@ -306,7 +328,8 @@ export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
 
 export function ListRow({ title, sub, left, right, onPress, style }: { title: string; sub?: string; left?: React.ReactNode; right?: React.ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle> }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: 'rgba(20,50,60,0.9)' }, style]}>
+    <GlassFrame kind="row" padding={6} style={[{ marginBottom: SP.sm + 2 }, style]} onPress={onPress}>
+      <View style={styles.listInner}>
       {left ? <View style={{ marginRight: 12 }}>{left}</View> : null}
       <View style={{ flex: 1 }}>
         <Txt weight="600" numberOfLines={1}>
@@ -318,8 +341,9 @@ export function ListRow({ title, sub, left, right, onPress, style }: { title: st
           </Txt>
         ) : null}
       </View>
-      {right !== undefined ? right : onPress ? <Icon name="right" size={18} color={C.text3} /> : null}
-    </Pressable>
+      {right !== undefined ? right : onPress ? <Image source={HOME_UI.chevron} style={{ width: 14, height: 14, opacity: 0.85 }} /> : null}
+      </View>
+    </GlassFrame>
   );
 }
 
@@ -377,7 +401,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   cardBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5 },
-  btnInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },
+  btnInner: { position: 'relative', zIndex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },
+  listInner: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, minHeight: 40 },
   btnSecondary: { borderWidth: 1.5, borderColor: C.teal, backgroundColor: 'rgba(5,20,27,0.85)' },
   chip: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: R.pill, paddingHorizontal: 9, height: 24, alignSelf: 'flex-start' },
   fact: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.yellow, borderRadius: R.pill, paddingHorizontal: 12, height: 30, marginRight: 8, marginBottom: 8 },
@@ -385,10 +410,10 @@ const styles = StyleSheet.create({
   segItem: { flex: 1, height: 36, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', paddingHorizontal: 6 },
   segOn: { backgroundColor: C.orange },
   segBadge: { minWidth: 16, height: 16, borderRadius: 8, backgroundColor: C.red, marginLeft: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
-  field: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(5,20,27,0.92)', borderWidth: 1, borderRadius: R.pill, minHeight: 48, paddingHorizontal: 6 },
+  field: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(5,20,27,0.92)', borderWidth: 1, borderRadius: R.pill, minHeight: 52, paddingHorizontal: 10 },
   fieldMulti: { borderRadius: R.lg, alignItems: 'stretch' },
   // 網頁版:去掉瀏覽器預設的藍色焦點方框;字級 16 以上,iPhone 點輸入框時才不會自動放大畫面
-  input: { flex: 1, color: C.text, fontSize: 16, paddingHorizontal: 12, paddingVertical: 10, minHeight: 46, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0 } as object) : {}) },
+  input: { position: 'relative', zIndex: 1, flex: 1, minWidth: 0, color: C.text, fontSize: 16, paddingHorizontal: 12, paddingVertical: 10, minHeight: 46, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0 } as object) : {}) },
   checkRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SP.xl, marginBottom: SP.md },
   listRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(9,33,43,0.94)', borderColor: C.line, borderWidth: 1, borderRadius: R.md, paddingHorizontal: SP.lg, paddingVertical: SP.md, marginBottom: SP.sm },

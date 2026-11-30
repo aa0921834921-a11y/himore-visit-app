@@ -171,6 +171,10 @@ export const LIST = {
   btnAdd: require('../assets/ui/list/btn_add.png'),
   divider: require('../assets/ui/list/divider.png'),
   glowBR: require('../assets/ui/list/glow_br.png'), // 客戶卡片右下角橘光
+  // 表單輸入框:細膠囊框(深色內部+細亮線)
+  inputL: require('../assets/ui/list/input_l.png'),
+  inputM: require('../assets/ui/list/input_m.png'),
+  inputR: require('../assets/ui/list/input_r.png'),
   docClock: require('../assets/ui/list/ic_doc_clock.png'), // 未指定客戶的拜訪
   empty: require('../assets/ui/list/empty.png'), // 沒有資料(資料夾+放大鏡+發光底座)
 };

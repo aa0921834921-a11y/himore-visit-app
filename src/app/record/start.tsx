@@ -25,6 +25,7 @@ import {
   currentUser,
   customerById,
   customerVisitType,
+  questionById,
   scheduleById,
   setById,
   suggestedSetId,
@@ -85,6 +86,7 @@ export default function StartRecord() {
   const [pickCustomer, setPickCustomer] = useState(false);
   const [pickSet, setPickSet] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
+  const [showQs, setShowQs] = useState(false); // 查看題組的題目
 
   const sch = scheduleById(s, scheduleId);
   const todays = useMemo(
@@ -270,7 +272,9 @@ export default function StartRecord() {
             {set ? (
               <Row gap={SP.md} style={{ marginTop: SP.md, justifyContent: "center" }}>
                 <OrangeChip label={`必答題 ${requiredCount} 題`} icon={RUI.check} />
-                <DarkChip label={`共 ${set.items.length} 題`} icon={RUI.list} />
+                <Pressable onPress={() => setShowQs(true)} accessibilityRole="button" accessibilityLabel="查看題目">
+                  <DarkChip label={`共 ${set.items.length} 題 ›`} icon={RUI.list} />
+                </Pressable>
               </Row>
             ) : null}
             {sch ? (
@@ -301,6 +305,31 @@ export default function StartRecord() {
         </>
       )}
 
+      {/* 題組的題目清單:業務出發前可以先看要問什麼 */}
+      <Sheet visible={showQs} onClose={() => setShowQs(false)} title={set?.name || "題目"}>
+        {set?.items.map((it, i) => {
+          const q = questionById(s, it.questionId);
+          if (!q) return null;
+          return (
+            <View key={it.questionId} style={styles.qRow}>
+              <View style={styles.qNo}>
+                <Txt size={T.small} weight="800" color={C.teal}>
+                  {q.code || i + 1}
+                </Txt>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Txt weight="700">{q.text}</Txt>
+                {q.hint ? (
+                  <Txt size={T.small} color={C.text2} style={{ marginTop: 2 }}>
+                    希望帶回:{q.hint}
+                  </Txt>
+                ) : null}
+              </View>
+              {it.required ? <GlowChip tone="orange" label="必答" /> : null}
+            </View>
+          );
+        })}
+      </Sheet>
       <BusinessCardFlow
         visible={cardOpen}
         onClose={() => setCardOpen(false)}
@@ -363,6 +392,8 @@ export default function StartRecord() {
 }
 
 const styles = StyleSheet.create({
+  qRow: { flexDirection: "row", alignItems: "flex-start", gap: SP.md, paddingVertical: SP.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(0,229,255,0.2)" },
+  qNo: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: "rgba(0,229,255,0.6)", alignItems: "center", justifyContent: "center" },
   selHead: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: SP.md, marginBottom: SP.md },
   glow: { position: "absolute", right: -4, bottom: -7, width: 200, height: 200 * (247 / 600), opacity: 0.9 },
   avatar: { width: 64, height: 64, alignItems: "center", justifyContent: "center", alignSelf: "center" },

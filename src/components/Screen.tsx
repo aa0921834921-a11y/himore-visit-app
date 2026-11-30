@@ -1,10 +1,11 @@
-import React from 'react';
-import { ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import React, { useContext } from 'react';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BG } from '../assets';
 import { C, MAX_PHONE_WIDTH, SP, T } from '../theme';
 import { goBack } from '../lib/nav';
 import { IconButton, Txt } from './ui';
+import { TabSpace } from './tabSpace';
 
 type BgKey = keyof typeof BG;
 
@@ -29,27 +30,30 @@ export function Screen({
   bottomInset?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const tabSpace = useContext(TabSpace); // 在分頁裡時,底部要讓出浮動導覽列的空間
   const pad: ViewStyle = padded ? { paddingHorizontal: SP.lg } : {};
   return (
     <View style={styles.root}>
-      <ImageBackground source={BG[bg]} style={styles.frame} resizeMode="cover">
+      <View style={styles.frame}>
+        {/* 背景圖固定填滿畫面(網頁版 ImageBackground 會用圖片原始高度,背景被放大錯位,所以改用絕對定位的 Image) */}
+        <Image source={BG[bg]} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
         <View style={{ height: insets.top }} />
         {header}
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           {scroll ? (
             <ScrollView
               style={{ flex: 1 }}
-              contentContainerStyle={[pad, { paddingBottom: footer ? SP.lg : SP.xxl + (bottomInset ? insets.bottom : 0) }, contentStyle]}
+              contentContainerStyle={[pad, { paddingBottom: (footer ? SP.lg : SP.xxl + (bottomInset ? insets.bottom : 0)) + (footer ? 0 : tabSpace) }, contentStyle]}
               keyboardShouldPersistTaps="handled"
             >
               {children}
             </ScrollView>
           ) : (
-            <View style={[{ flex: 1 }, pad, contentStyle]}>{children}</View>
+            <View style={[{ flex: 1, paddingBottom: footer ? 0 : tabSpace }, pad, contentStyle]}>{children}</View>
           )}
-          {footer ? <View style={[styles.footer, { paddingBottom: (bottomInset ? insets.bottom : 0) + SP.md }]}>{footer}</View> : null}
+          {footer ? <View style={[styles.footer, { paddingBottom: (tabSpace ? tabSpace : bottomInset ? insets.bottom : 0) + SP.md }]}>{footer}</View> : null}
         </KeyboardAvoidingView>
-      </ImageBackground>
+      </View>
     </View>
   );
 }

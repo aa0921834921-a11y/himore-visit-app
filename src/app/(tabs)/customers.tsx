@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Screen } from '../../components/Screen';
-import { Button, Chip, EmptyState, IconButton, ListRow, Row, SearchField, Segmented, Txt } from '../../components/ui';
+import { Button, EmptyState, Txt } from '../../components/ui';
+import { AddButton, CustomerCard, GlassSearch, GlassSegment, GlowChip, PageHead, UpdateLine } from '../../components/ListUI';
+import { LIST } from '../../assets';
 import { QuickAddCustomer } from '../../components/Pickers';
 import { BusinessCardFlow } from '../../components/BusinessCard';
 import { Sheet } from '../../components/Sheet';
@@ -34,19 +36,14 @@ export default function Customers() {
 
   return (
     <Screen bg="base" bottomInset={false}>
-      <Row style={{ justifyContent: 'space-between', marginTop: SP.md, marginBottom: SP.md }}>
-        <Txt size={T.h1} weight="700">
-          客戶
-        </Txt>
-        <IconButton name="plus" label="新增客戶" color={C.teal} onPress={() => setMenu(true)} />
-      </Row>
-      <SearchField value={q} onChangeText={setQ} placeholder="搜尋公司名稱或聯絡人" style={{ marginBottom: SP.md }} />
-      <Segmented
+      <PageHead title="客戶" right={<AddButton label="新增客戶" onPress={() => setMenu(true)} />} />
+      <GlassSearch value={q} onChangeText={setQ} placeholder="搜尋公司名稱或聯絡人" style={{ marginBottom: SP.sm }} />
+      <GlassSegment
         value={mode}
         onChange={setMode}
         options={[
-          { value: 'mine', label: '我負責的' },
-          { value: 'recent', label: '最近拜訪' },
+          { value: 'mine', label: '我負責的', icon: LIST.icUser },
+          { value: 'recent', label: '最近拜訪', icon: LIST.icCalendar },
         ]}
         style={{ marginBottom: SP.lg }}
       />
@@ -58,15 +55,15 @@ export default function Customers() {
           const type = customerVisitType(s, c.id);
           const hasAvoid = avoidItems(s, c.id).length > 0;
           return (
-            <ListRow
+            <CustomerCard
               key={c.id}
-              title={c.name}
+              name={c.name}
               sub={last ? `最近拜訪 ${fmtDate(last.visitAt)}` : '尚未拜訪'}
               onPress={() => router.push(`/customer/${c.id}`)}
               right={
-                <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                  <Chip label={type} tone={type === '初次' ? 'teal' : 'orange'} style={{ alignSelf: 'flex-end' }} />
-                  {hasAvoid ? <Chip label="避免事項" tone="red" icon="dot" style={{ alignSelf: 'flex-end' }} /> : null}
+                <View style={{ alignItems: 'flex-end', gap: 6, marginLeft: SP.sm }}>
+                  <GlowChip tone={type === '初次' ? 'teal' : 'orange'} label={type} icon={type === '初次' ? LIST.icUser : LIST.icPeople} />
+                  {hasAvoid ? <GlowChip tone="red" label="避免事項" dot /> : null}
                 </View>
               }
             />
@@ -74,9 +71,7 @@ export default function Customers() {
         })
       )}
 
-      <Txt size={T.tiny + 1} color={C.text3} center style={{ marginTop: SP.lg }}>
-        {online ? `資料更新時間:${fmtDateTime(s.lastSyncAt)}` : `目前離線,顯示手機中的資料(更新時間 ${fmtDateTime(s.lastSyncAt)})`}
-      </Txt>
+      <UpdateLine text={online ? `資料更新時間:${fmtDateTime(s.lastSyncAt)}` : `目前離線,顯示手機中的資料(${fmtDateTime(s.lastSyncAt)})`} />
 
       <Sheet
         visible={menu}

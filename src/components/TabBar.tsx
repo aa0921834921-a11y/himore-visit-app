@@ -10,6 +10,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { NAV } from "../assets";
+import { TAB_BAR_H } from "./tabSpace";
 import { C, MAX_PHONE_WIDTH, T } from "../theme";
 import { Txt } from "./ui";
 import { useAppState } from "../store/store";
@@ -32,7 +33,7 @@ const TABS: Record<string, { label: string; on: ImageSourcePropType; off: ImageS
 };
 
 // 底板圖的尺寸(pt,由 @3x 切圖換算)
-const BAR_H = 268 / 3; // 整張高度(含上方拱起與下方青色反光)
+const BAR_H = TAB_BAR_H; // 整張高度(含上方拱起與下方青色反光)
 const BODY_TOP = 16.2; // 膠囊本體上緣
 const BODY_H = 62; // 膠囊本體高度
 const CAP_L = 213 / 3;
@@ -44,7 +45,6 @@ const ICON = 30;
 const BTN = 52; // 記錄按鈕直徑
 const BTN_CY = BODY_TOP + 6; // 記錄按鈕中心的高度(往上提,下面的「記錄」字才不會壓到底座的發光圈)
 const SOCKET = 62; // 按鈕底座直徑
-const SCREEN_BG = "#081F27"; // 和頁面底部背景同色,膠囊看起來是懸浮的
 
 export function TabBar({ state, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
@@ -151,11 +151,11 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
 
 const styles = StyleSheet.create({
   // 網頁版在電腦上瀏覽時,導覽列寬度跟內容一樣,置中顯示
-  outer: { backgroundColor: "#03090C", alignItems: "center" },
+  // 浮在頁面上:頁面背景延伸到最底,膠囊周圍是透明的
+  outer: { position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" },
   frame: {
     width: "100%",
     maxWidth: Platform.OS === "web" ? MAX_PHONE_WIDTH : undefined,
-    backgroundColor: SCREEN_BG,
     paddingHorizontal: SIDE,
   },
   bar: { height: BAR_H },

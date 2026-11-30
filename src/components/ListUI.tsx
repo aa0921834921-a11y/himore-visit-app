@@ -1,0 +1,183 @@
+import React from 'react';
+import { Image, ImageSourcePropType, Pressable, StyleProp, StyleSheet, TextInput, View, ViewStyle } from 'react-native';
+import { HOME, HOME_UI, LIST } from '../assets';
+import { C, SP, T } from '../theme';
+import { Txt } from './ui';
+import { GlassFrame } from './GlassFrame';
+
+// 客戶頁等清單頁的元件,全部使用 GPT 設計稿的素材:
+// 膠囊框與標籤是「左端/中段/右端」三段拼接,寬度任意都不變形。
+
+/** 三段拼接的膠囊底圖 */
+function Capsule({ l, m, r, cap }: { l: ImageSourcePropType; m: ImageSourcePropType; r: ImageSourcePropType; cap: number }) {
+  return (
+    <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]} pointerEvents="none">
+      <Image source={l} style={{ width: cap, height: '100%' }} resizeMode="stretch" />
+      <Image source={m} style={{ flex: 1, height: '100%' }} resizeMode="stretch" />
+      <Image source={r} style={{ width: cap, height: '100%' }} resizeMode="stretch" />
+    </View>
+  );
+}
+
+/** 頁面標題:橘色豎線+標題,右邊可放按鈕 */
+export function PageHead({ title, right }: { title: string; right?: React.ReactNode }) {
+  return (
+    <View style={styles.head}>
+      <Image source={HOME_UI.titleBar} style={{ width: 6, height: 30 }} />
+      <Txt size={T.h1} weight="800" style={{ flex: 1, marginLeft: SP.sm }}>
+        {title}
+      </Txt>
+      {right}
+    </View>
+  );
+}
+
+/** 圓形新增按鈕(青色發光圈) */
+export function AddButton({ onPress, label }: { onPress: () => void; label: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}>
+      {({ pressed }) => <Image source={LIST.btnAdd} style={{ width: 44, height: 44, opacity: pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] }} />}
+    </Pressable>
+  );
+}
+
+/** 搜尋欄:玻璃膠囊框+放大鏡 */
+export function GlassSearch({ value, onChangeText, placeholder, style }: { value: string; onChangeText: (t: string) => void; placeholder: string; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.field, style]}>
+      <Capsule l={LIST.fieldL} m={LIST.fieldM} r={LIST.fieldR} cap={FIELD_CAP} />
+      <Image source={LIST.icSearch} style={{ width: 20, height: 20 }} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor="#8FA5AC"
+        style={styles.input}
+        returnKeyType="search"
+        accessibilityLabel={placeholder}
+      />
+    </View>
+  );
+}
+
+/** 切換列:玻璃膠囊底,選中的一邊是橘色膠囊 */
+export function GlassSegment<V extends string>({
+  value,
+  onChange,
+  options,
+  style,
+}: {
+  value: V;
+  onChange: (v: V) => void;
+  options: { value: V; label: string; icon: ImageSourcePropType }[];
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.field, { paddingHorizontal: 6, gap: 0 }, style]}>
+      <Capsule l={LIST.fieldL} m={LIST.fieldM} r={LIST.fieldR} cap={FIELD_CAP} />
+      {options.map((o, i) => {
+        const on = o.value === value;
+        return (
+          <React.Fragment key={o.value}>
+            {i > 0 ? <View style={styles.segSep} /> : null}
+            <Pressable style={styles.seg} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={o.label}>
+              {on ? <Capsule l={HOME.btnL} m={HOME.btnM} r={HOME.btnR} cap={44 * (170 / 150)} /> : null}
+              <Image source={o.icon} style={{ width: 20, height: 20, tintColor: on ? '#FFFFFF' : '#DDE7EA' }} />
+              <Txt weight="800" color={on ? C.white : '#DDE7EA'}>
+                {o.label}
+              </Txt>
+            </Pressable>
+          </React.Fragment>
+        );
+      })}
+    </View>
+  );
+}
+
+type ChipTone = 'orange' | 'teal' | 'red';
+const CHIP: Record<ChipTone, { l: ImageSourcePropType; m: ImageSourcePropType; r: ImageSourcePropType; color: string }> = {
+  orange: { l: LIST.chipOL, m: LIST.chipOM, r: LIST.chipOR, color: '#FFC062' },
+  teal: { l: LIST.chipTL, m: LIST.chipTM, r: LIST.chipTR, color: '#5FF0E4' },
+  red: { l: LIST.chipRL, m: LIST.chipRM, r: LIST.chipRR, color: '#FFFFFF' },
+};
+
+/** 發光標籤:橘(複訪)、青(初次)、紅(避免事項) */
+export function GlowChip({ tone, label, icon, dot }: { tone: ChipTone; label: string; icon?: ImageSourcePropType; dot?: boolean }) {
+  const t = CHIP[tone];
+  return (
+    <View style={styles.chip}>
+      <Capsule l={t.l} m={t.m} r={t.r} cap={20} />
+      {icon ? <Image source={icon} style={{ width: 15, height: 15, tintColor: tone === 'teal' ? t.color : undefined }} /> : null}
+      {dot ? <View style={styles.dot} /> : null}
+      <Txt size={T.small} weight="800" color={t.color}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+/** 客戶卡片:玻璃框+頭像框(公司名稱第一個字)+名稱/最近拜訪+右側標籤;右下角橘色光暈 */
+export function CustomerCard({ name, sub, right, onPress }: { name: string; sub: string; right?: React.ReactNode; onPress: () => void }) {
+  const initial = name.replace(/^(股份有限公司|有限公司)/, '').trim().charAt(0) || '?';
+  return (
+    <GlassFrame kind="big" padding={12} style={{ marginBottom: SP.md + 6 }} onPress={onPress} overlay={<Image source={LIST.glowBR} style={styles.glow} resizeMode="stretch" />}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={styles.avatar}>
+          <Image source={LIST.avatarRing} style={{ position: 'absolute', left: 0, top: 0, width: 56, height: 56 }} />
+          <Txt size={22} weight="800" color="#EAF6F8">
+            {initial}
+          </Txt>
+        </View>
+        {/* 直立的分隔光線(把水平光線轉 90 度) */}
+        <View style={styles.vline}>
+          <Image source={LIST.divider} style={styles.vlineImg} resizeMode="stretch" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Txt size={T.h3} weight="800" numberOfLines={1}>
+            {name}
+          </Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+            <Image source={LIST.icCalendar} style={{ width: 15, height: 15 }} />
+            <Txt size={T.small} color={C.text2} numberOfLines={1}>
+              {sub}
+            </Txt>
+          </View>
+        </View>
+        {right}
+      </View>
+    </GlassFrame>
+  );
+}
+
+/** 資料更新時間:兩側分隔光線+重新整理圖示 */
+export function UpdateLine({ text }: { text: string }) {
+  return (
+    <View style={styles.update}>
+      <Image source={LIST.divider} style={styles.hline} resizeMode="stretch" />
+      <Image source={LIST.icSync} style={{ width: 16, height: 16 }} />
+      <Txt size={T.tiny + 1} color={C.text2}>
+        {text}
+      </Txt>
+      <Image source={LIST.divider} style={styles.hline} resizeMode="stretch" />
+    </View>
+  );
+}
+
+const FIELD_H = 56; // 膠囊框高度(含外光暈)
+const FIELD_CAP = FIELD_H * (104 / 168);
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', marginTop: SP.md, marginBottom: SP.md },
+  field: { height: FIELD_H, flexDirection: 'row', alignItems: 'center', gap: SP.sm, paddingHorizontal: 22, marginHorizontal: -4 },
+  input: { flex: 1, color: C.text, fontSize: T.body, paddingVertical: 0, height: 40 },
+  seg: { flex: 1, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  segSep: { width: 1, height: 26, backgroundColor: 'rgba(0,229,255,0.25)' },
+  chip: { height: 32, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 14, alignSelf: 'flex-end' },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#FF5252' },
+  avatar: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  vline: { width: 2, height: 50, marginHorizontal: SP.md },
+  vlineImg: { position: 'absolute', width: 50, height: 8, left: -24, top: 21, opacity: 0.85, transform: [{ rotate: '90deg' }] },
+  // 右下角橘光:弧線貼著卡片右下圓角(圖右側/下方各有一點光暈留白,用負值往外推)
+  glow: { position: 'absolute', right: -4, bottom: -7, width: 200, height: 200 * (247 / 600), opacity: 0.9 },
+  update: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: SP.lg },
+  hline: { width: 56, height: 10, opacity: 0.6 },
+});

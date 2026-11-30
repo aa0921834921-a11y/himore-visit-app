@@ -111,3 +111,63 @@ export const BRAND = {
   logo: require('../assets/ui/brand/logo_white.png'),
   logoRatio: 2400 / 422,
 };
+
+/** 首頁(GPT 設計稿):光線、卡片角落光暈、橘色按鈕(切成左/中/右三段,寬度可伸縮)、3D 圖示 */
+export const HOME = {
+  swoosh: require('../assets/ui/home/swoosh.png'),
+  cardGlow: require('../assets/ui/home/card_glow.png'),
+  btnL: require('../assets/ui/home/btn_l.png'),
+  btnM: require('../assets/ui/home/btn_m.png'),
+  btnR: require('../assets/ui/home/btn_r.png'),
+  btnPL: require('../assets/ui/home/btn_p_l.png'),
+  btnPM: require('../assets/ui/home/btn_p_m.png'),
+  btnPR: require('../assets/ui/home/btn_p_r.png'),
+  icPending: require('../assets/ui/home/ic_pending.png'),
+  icCloudUp: require('../assets/ui/home/ic_cloud_up.png'),
+  icCloudDone: require('../assets/ui/home/ic_cloud_done.png'),
+  icCloudWarn: require('../assets/ui/home/ic_cloud_warn.png'),
+};
+
+/** 首頁玻璃框(GPT 設計稿切成九宮格:四角固定、四邊與中間伸縮,卡片高度任意都不變形) */
+export const FRAME = {
+  big: { tl: require('../assets/ui/home/fb_tl.png'),t: require('../assets/ui/home/fb_t.png'),tr: require('../assets/ui/home/fb_tr.png'),l: require('../assets/ui/home/fb_l.png'),c: require('../assets/ui/home/fb_c.png'),r: require('../assets/ui/home/fb_r.png'),bl: require('../assets/ui/home/fb_bl.png'),b: require('../assets/ui/home/fb_b.png'),br: require('../assets/ui/home/fb_br.png') },
+  mini: { tl: require('../assets/ui/home/fm_tl.png'),t: require('../assets/ui/home/fm_t.png'),tr: require('../assets/ui/home/fm_tr.png'),l: require('../assets/ui/home/fm_l.png'),c: require('../assets/ui/home/fm_c.png'),r: require('../assets/ui/home/fm_r.png'),bl: require('../assets/ui/home/fm_bl.png'),b: require('../assets/ui/home/fm_b.png'),br: require('../assets/ui/home/fm_br.png') },
+  row: { tl: require('../assets/ui/home/fr_tl.png'),t: require('../assets/ui/home/fr_t.png'),tr: require('../assets/ui/home/fr_tr.png'),l: require('../assets/ui/home/fr_l.png'),c: require('../assets/ui/home/fr_c.png'),r: require('../assets/ui/home/fr_r.png'),bl: require('../assets/ui/home/fr_bl.png'),b: require('../assets/ui/home/fr_b.png'),br: require('../assets/ui/home/fr_br.png') },
+};
+
+/** 首頁小元件:標籤框(左/中/右)、日曆、勾選框、箭頭、橘色標題豎線 */
+export const HOME_UI = {
+  chipL: require('../assets/ui/home/chip_l.png'),
+  chipM: require('../assets/ui/home/chip_m.png'),
+  chipR: require('../assets/ui/home/chip_r.png'),
+  calendar: require('../assets/ui/home/ic_calendar.png'),
+  cbOn: require('../assets/ui/home/cb_on.png'),
+  cbOff: require('../assets/ui/home/cb_off.png'),
+  chevron: require('../assets/ui/home/chevron.png'),
+  titleBar: require('../assets/ui/home/title_bar.png'),
+};
+
+/** 客戶頁(GPT 設計稿):玻璃膠囊框、標籤框(左/中/右三段)、線條圖示、頭像框、新增按鈕、分隔光線 */
+export const LIST = {
+  fieldL: require('../assets/ui/list/field_l.png'),
+  fieldM: require('../assets/ui/list/field_m.png'),
+  fieldR: require('../assets/ui/list/field_r.png'),
+  chipOL: require('../assets/ui/list/chip_o_l.png'),
+  chipOM: require('../assets/ui/list/chip_o_m.png'),
+  chipOR: require('../assets/ui/list/chip_o_r.png'),
+  chipTL: require('../assets/ui/list/chip_t_l.png'),
+  chipTM: require('../assets/ui/list/chip_t_m.png'),
+  chipTR: require('../assets/ui/list/chip_t_r.png'),
+  chipRL: require('../assets/ui/list/chip_r_l.png'),
+  chipRM: require('../assets/ui/list/chip_r_m.png'),
+  chipRR: require('../assets/ui/list/chip_r_r.png'),
+  icSearch: require('../assets/ui/list/ic_search.png'),
+  icUser: require('../assets/ui/list/ic_user.png'),
+  icCalendar: require('../assets/ui/list/ic_calendar_line.png'),
+  icPeople: require('../assets/ui/list/ic_people.png'),
+  icSync: require('../assets/ui/list/ic_sync.png'),
+  avatarRing: require('../assets/ui/list/avatar_ring.png'),
+  btnAdd: require('../assets/ui/list/btn_add.png'),
+  divider: require('../assets/ui/list/divider.png'),
+  glowBR: require('../assets/ui/list/glow_br.png'), // 客戶卡片右下角橘光
+};

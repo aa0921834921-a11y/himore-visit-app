@@ -1,10 +1,10 @@
 import React, { useContext } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BG } from '../assets';
+import { BG, RUI } from '../assets';
 import { C, MAX_PHONE_WIDTH, SP, T } from '../theme';
 import { goBack } from '../lib/nav';
-import { IconButton, Txt } from './ui';
+import { Txt } from './ui';
 import { TabSpace } from './tabSpace';
 
 type BgKey = keyof typeof BG;
@@ -63,12 +63,18 @@ export function Header({ title, onBack, right, back = true, sub }: { title: stri
   return (
     <View style={styles.header}>
       <View style={styles.side}>
-        {back ? <IconButton name="back" label="返回" onPress={onBack || (() => goBack())} /> : null}
+        {back ? (
+          <Pressable onPress={onBack || (() => goBack())} accessibilityRole="button" accessibilityLabel="返回" hitSlop={8}>
+            {({ pressed }) => <Image source={RUI.back} style={{ width: 40, height: 40, opacity: pressed ? 0.7 : 1 }} />}
+          </Pressable>
+        ) : null}
       </View>
       <View style={{ flex: 1, alignItems: 'center' }}>
-        <Txt size={T.h3} weight="700" numberOfLines={1}>
+        <Txt size={T.h2} weight="800" numberOfLines={1} style={{ letterSpacing: 2 }}>
           {title}
         </Txt>
+        {/* 標題下方的橘色光線 */}
+        <Image source={RUI.titleGlow} style={{ width: 200, height: 14, marginTop: -2 }} resizeMode="stretch" />
         {sub ? (
           <Txt size={T.tiny} color={C.text2} numberOfLines={1}>
             {sub}
@@ -84,21 +90,15 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#03090C', alignItems: 'center' },
   frame: { flex: 1, width: '100%', maxWidth: Platform.OS === 'web' ? MAX_PHONE_WIDTH : undefined, backgroundColor: C.bg, overflow: 'hidden' },
   header: {
-    height: 54,
+    height: 62,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 6,
-    backgroundColor: 'rgba(7,24,32,0.82)',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: C.lineSoft,
+    paddingHorizontal: 10,
   },
   side: { width: 64, justifyContent: 'center' },
   footer: {
     paddingHorizontal: SP.lg,
     paddingTop: SP.md,
-    backgroundColor: 'rgba(7,24,32,0.94)',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: C.lineSoft,
     gap: SP.sm,
   },
 });

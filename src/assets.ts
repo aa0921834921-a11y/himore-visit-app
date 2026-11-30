@@ -133,6 +133,7 @@ export const FRAME = {
   big: { tl: require('../assets/ui/home/fb_tl.png'),t: require('../assets/ui/home/fb_t.png'),tr: require('../assets/ui/home/fb_tr.png'),l: require('../assets/ui/home/fb_l.png'),c: require('../assets/ui/home/fb_c.png'),r: require('../assets/ui/home/fb_r.png'),bl: require('../assets/ui/home/fb_bl.png'),b: require('../assets/ui/home/fb_b.png'),br: require('../assets/ui/home/fb_br.png') },
   mini: { tl: require('../assets/ui/home/fm_tl.png'),t: require('../assets/ui/home/fm_t.png'),tr: require('../assets/ui/home/fm_tr.png'),l: require('../assets/ui/home/fm_l.png'),c: require('../assets/ui/home/fm_c.png'),r: require('../assets/ui/home/fm_r.png'),bl: require('../assets/ui/home/fm_bl.png'),b: require('../assets/ui/home/fm_b.png'),br: require('../assets/ui/home/fm_br.png') },
   row: { tl: require('../assets/ui/home/fr_tl.png'),t: require('../assets/ui/home/fr_t.png'),tr: require('../assets/ui/home/fr_tr.png'),l: require('../assets/ui/home/fr_l.png'),c: require('../assets/ui/home/fr_c.png'),r: require('../assets/ui/home/fr_r.png'),bl: require('../assets/ui/home/fr_bl.png'),b: require('../assets/ui/home/fr_b.png'),br: require('../assets/ui/home/fr_br.png') },
+  rowOn: { tl: require('../assets/ui/home/fo_tl.png'),t: require('../assets/ui/home/fo_t.png'),tr: require('../assets/ui/home/fo_tr.png'),l: require('../assets/ui/home/fo_l.png'),c: require('../assets/ui/home/fo_c.png'),r: require('../assets/ui/home/fo_r.png'),bl: require('../assets/ui/home/fo_bl.png'),b: require('../assets/ui/home/fo_b.png'),br: require('../assets/ui/home/fo_br.png') }, // 選中的清單列(橘色)
 };
 
 /** 首頁小元件:標籤框(左/中/右)、日曆、勾選框、箭頭、橘色標題豎線 */
@@ -170,4 +171,21 @@ export const LIST = {
   btnAdd: require('../assets/ui/list/btn_add.png'),
   divider: require('../assets/ui/list/divider.png'),
   glowBR: require('../assets/ui/list/glow_br.png'), // 客戶卡片右下角橘光
+  docClock: require('../assets/ui/list/ic_doc_clock.png'), // 未指定客戶的拜訪
+};
+
+/** 開始記錄頁(GPT 設計稿):返回鈕、標題光線、圖示底座、記錄方式圖示、勾 */
+export const RUI = {
+  back: require('../assets/ui/rec/btn_back.png'),
+  titleGlow: require('../assets/ui/rec/title_glow.png'),
+  socketT: require('../assets/ui/rec/socket_t.png'),
+  socketO: require('../assets/ui/rec/socket_o.png'),
+  mic: require('../assets/ui/rec/ic_mic.png'),
+  upload: require('../assets/ui/rec/ic_upload.png'),
+  dictate: require('../assets/ui/rec/ic_dictate.png'),
+  text: require('../assets/ui/rec/ic_text.png'),
+  checkO: require('../assets/ui/rec/ic_check_o.png'),
+  check: require('../assets/ui/rec/ic_check.png'),
+  layers: require('../assets/ui/rec/ic_layers.png'),
+  list: require('../assets/ui/rec/ic_list.png'),
 };

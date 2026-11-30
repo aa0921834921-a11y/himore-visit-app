@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image, ImageSourcePropType, Pressable, StyleProp, StyleSheet, TextInput, View, ViewStyle } from 'react-native';
-import { HOME, HOME_UI, LIST } from '../assets';
+import { HOME, HOME_UI, LIST, RUI } from '../assets';
 import { C, SP, T } from '../theme';
 import { Txt } from './ui';
 import { GlassFrame } from './GlassFrame';
@@ -20,11 +20,11 @@ function Capsule({ l, m, r, cap }: { l: ImageSourcePropType; m: ImageSourcePropT
 }
 
 /** 頁面標題:橘色豎線+標題,右邊可放按鈕 */
-export function PageHead({ title, right }: { title: string; right?: React.ReactNode }) {
+export function PageHead({ title, right, small }: { title: string; right?: React.ReactNode; small?: boolean }) {
   return (
     <View style={styles.head}>
-      <Image source={HOME_UI.titleBar} style={{ width: 6, height: 30 }} />
-      <Txt size={T.h1} weight="800" style={{ flex: 1, marginLeft: SP.sm }}>
+      <Image source={HOME_UI.titleBar} style={small ? { width: 5, height: 24 } : { width: 6, height: 30 }} />
+      <Txt size={small ? T.h2 : T.h1} weight="800" style={{ flex: 1, marginLeft: SP.sm }}>
         {title}
       </Txt>
       {right}
@@ -66,11 +66,14 @@ export function GlassSegment<V extends string>({
   onChange,
   options,
   style,
+  compact,
 }: {
   value: V;
   onChange: (v: V) => void;
-  options: { value: V; label: string; icon: ImageSourcePropType }[];
+  options: { value: V; label: string; icon?: ImageSourcePropType }[];
   style?: StyleProp<ViewStyle>;
+  /** 選項多(例如 5 個分頁)時用小字、不顯示分隔線 */
+  compact?: boolean;
 }) {
   return (
     <View style={[styles.field, { paddingHorizontal: 6, gap: 0 }, style]}>
@@ -79,11 +82,11 @@ export function GlassSegment<V extends string>({
         const on = o.value === value;
         return (
           <React.Fragment key={o.value}>
-            {i > 0 ? <View style={styles.segSep} /> : null}
+            {i > 0 && !compact ? <View style={styles.segSep} /> : null}
             <Pressable style={styles.seg} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={o.label}>
-              {on ? <Capsule l={HOME.btnL} m={HOME.btnM} r={HOME.btnR} cap={44 * (170 / 150)} /> : null}
-              <Image source={o.icon} style={{ width: 20, height: 20, tintColor: on ? '#FFFFFF' : '#DDE7EA' }} />
-              <Txt weight="800" color={on ? C.white : '#DDE7EA'}>
+              {on ? <Capsule l={HOME.btnL} m={HOME.btnM} r={HOME.btnR} cap={compact ? 26 : 44 * (170 / 150)} /> : null}
+              {o.icon ? <Image source={o.icon} style={{ width: 20, height: 20, tintColor: on ? '#FFFFFF' : '#DDE7EA' }} /> : null}
+              <Txt size={compact ? T.small : T.body} weight="800" color={on ? C.white : '#DDE7EA'} numberOfLines={1}>
                 {o.label}
               </Txt>
             </Pressable>
@@ -117,33 +120,63 @@ export function GlowChip({ tone, label, icon, dot }: { tone: ChipTone; label: st
 }
 
 /** 客戶卡片:玻璃框+頭像框(公司名稱第一個字)+名稱/最近拜訪+右側標籤;右下角橘色光暈 */
-export function CustomerCard({ name, sub, right, onPress }: { name: string; sub: string; right?: React.ReactNode; onPress: () => void }) {
+export function CustomerCard({
+  name,
+  sub,
+  right,
+  onPress,
+  icon,
+  chevron,
+  subIcon = true,
+  badge,
+}: {
+  name: string;
+  sub: string;
+  right?: React.ReactNode;
+  onPress: () => void;
+  /** 有給就用這張圖代替頭像框(例如未指定客戶) */
+  icon?: ImageSourcePropType;
+  chevron?: boolean;
+  subIcon?: boolean;
+  /** 放在公司名稱同一行右邊的標籤(不會擠到下面的日期) */
+  badge?: React.ReactNode;
+}) {
   const initial = name.replace(/^(股份有限公司|有限公司)/, '').trim().charAt(0) || '?';
   return (
     <GlassFrame kind="big" padding={12} style={{ marginBottom: SP.md + 6 }} onPress={onPress} overlay={<Image source={LIST.glowBR} style={styles.glow} resizeMode="stretch" />}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View style={styles.avatar}>
-          <Image source={LIST.avatarRing} style={{ position: 'absolute', left: 0, top: 0, width: 56, height: 56 }} />
-          <Txt size={22} weight="800" color="#EAF6F8">
-            {initial}
-          </Txt>
+          {icon ? (
+            <Image source={icon} style={{ width: 52, height: 52 }} />
+          ) : (
+            <>
+              <Image source={LIST.avatarRing} style={{ position: 'absolute', left: 0, top: 0, width: 56, height: 56 }} />
+              <Txt size={22} weight="800" color="#EAF6F8">
+                {initial}
+              </Txt>
+            </>
+          )}
         </View>
         {/* 直立的分隔光線(把水平光線轉 90 度) */}
         <View style={styles.vline}>
           <Image source={LIST.divider} style={styles.vlineImg} resizeMode="stretch" />
         </View>
         <View style={{ flex: 1 }}>
-          <Txt size={T.h3} weight="800" numberOfLines={1}>
-            {name}
-          </Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Txt size={T.h3} weight="800" numberOfLines={1} style={{ flex: 1 }}>
+              {name}
+            </Txt>
+            {badge}
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-            <Image source={LIST.icCalendar} style={{ width: 15, height: 15 }} />
+            {subIcon ? <Image source={LIST.icCalendar} style={{ width: 15, height: 15 }} /> : null}
             <Txt size={T.small} color={C.text2} numberOfLines={1}>
               {sub}
             </Txt>
           </View>
         </View>
         {right}
+        {chevron ? <Image source={HOME_UI.chevron} style={{ width: 16, height: 16, marginLeft: SP.sm, opacity: 0.85 }} /> : null}
       </View>
     </GlassFrame>
   );
@@ -163,6 +196,7 @@ export function UpdateLine({ text }: { text: string }) {
   );
 }
 
+const BIG_H = 60; // 底部大按鈕高度
 const FIELD_H = 56; // 膠囊框高度(含外光暈)
 const FIELD_CAP = FIELD_H * (104 / 168);
 const styles = StyleSheet.create({
@@ -179,5 +213,78 @@ const styles = StyleSheet.create({
   // 右下角橘光:弧線貼著卡片右下圓角(圖右側/下方各有一點光暈留白,用負值往外推)
   glow: { position: 'absolute', right: -4, bottom: -7, width: 200, height: 200 * (247 / 600), opacity: 0.9 },
   update: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: SP.lg },
+  dchip: { height: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, alignSelf: 'flex-start' },
+  big: { height: BIG_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
+  bigSep: { width: 1.5, height: 26, backgroundColor: 'rgba(255,255,255,0.55)' },
+  sock: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
+  rowSep: { width: 1, height: 38, backgroundColor: 'rgba(0,229,255,0.3)', marginHorizontal: SP.md },
   hline: { width: 56, height: 10, opacity: 0.6 },
 });
+
+/** 標籤框(深色膠囊+銀青邊,首頁「由管理者安排」那種),可放圖示 */
+export function DarkChip({ label, icon, style }: { label: string; icon?: ImageSourcePropType; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.dchip, style]}>
+      <Capsule l={HOME_UI.chipL} m={HOME_UI.chipM} r={HOME_UI.chipR} cap={18} />
+      {icon ? <Image source={icon} style={{ width: 16, height: 16 }} /> : null}
+      <Txt size={T.small} weight="800" color="#DDE7EA">
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+/** 橘色膠囊標籤(必答題) */
+export function OrangeChip({ label, icon }: { label: string; icon?: ImageSourcePropType }) {
+  return (
+    <View style={styles.dchip}>
+      <Capsule l={HOME.btnL} m={HOME.btnM} r={HOME.btnR} cap={34 * (170 / 150)} />
+      {icon ? <Image source={icon} style={{ width: 15, height: 15 }} /> : null}
+      <Txt size={T.small} weight="800" color={C.white}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+/** 大橘色按鈕(頁面底部主要動作) */
+export function BigOrangeButton({ title, icon, onPress, disabled }: { title: string; icon?: ImageSourcePropType; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={{ opacity: disabled ? 0.5 : 1 }}>
+      {({ pressed }) => (
+        <View style={styles.big}>
+          <Capsule l={pressed ? HOME.btnPL : HOME.btnL} m={pressed ? HOME.btnPM : HOME.btnM} r={pressed ? HOME.btnPR : HOME.btnR} cap={BIG_H * (170 / 150)} />
+          {icon ? <Image source={icon} style={{ width: 30, height: 30, tintColor: '#FFFFFF' }} /> : null}
+          {icon ? <View style={styles.bigSep} /> : null}
+          <Txt size={22} weight="800" color={C.white} style={{ letterSpacing: 2 }}>
+            {title}
+          </Txt>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/** 記錄方式等「可選擇」的清單列:選中時橘色框+橘色底座+右側橘勾,未選中時青色框+右箭頭 */
+export function ChoiceRow({ title, sub, icon, on, onPress }: { title: string; sub: string; icon: ImageSourcePropType; on: boolean; onPress: () => void }) {
+  return (
+    <GlassFrame kind={on ? 'rowOn' : 'row'} padding={10} style={{ marginBottom: SP.md }} onPress={onPress}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+        <View style={styles.sock}>
+          <Image source={on ? RUI.socketO : RUI.socketT} style={{ position: 'absolute', left: 0, top: 0, width: 52, height: 52 }} />
+          <Image source={icon} style={{ width: 30, height: 30 }} />
+        </View>
+        <View style={styles.rowSep} />
+        <View style={{ flex: 1 }}>
+          <Txt size={T.h3} weight="800">
+            {title}
+          </Txt>
+          <Txt size={T.small} color={C.text2}>
+            {sub}
+          </Txt>
+        </View>
+        {on ? <Image source={RUI.checkO} style={{ width: 28, height: 28 }} /> : <Image source={HOME_UI.chevron} style={{ width: 16, height: 16, opacity: 0.85 }} />}
+      </View>
+    </GlassFrame>
+  );
+}

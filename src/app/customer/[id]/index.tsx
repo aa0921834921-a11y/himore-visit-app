@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Header, Screen } from '../../../components/Screen';
-import { Button, Card, Checkbox, Chip, EmptyState, IconButton, Notice, Row, Segmented, Txt } from '../../../components/ui';
+import { Button, Checkbox, Chip, EmptyState, IconButton, Notice, Row, Txt } from '../../../components/ui';
+import { GlassFrame } from '../../../components/GlassFrame';
+import { GlassSegment, GlowChip } from '../../../components/ListUI';
+import { HOME_UI, LIST } from '../../../assets';
 import { confirmDialog } from '../../../components/Dialog';
 import { ContactRow, ContactSheet } from '../../../components/ContactSheet';
 import { CompanyForm } from '../../../components/CompanyForm';
@@ -55,21 +58,22 @@ export default function CustomerDetail() {
       <View style={{ marginTop: SP.lg, marginBottom: SP.md }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <View style={{ flex: 1 }}>
-            <Txt size={T.h2} weight="700">
+            <Txt size={T.h2} weight="800">
               {c.name}
             </Txt>
             <Txt size={T.small} color={C.text2}>
               {[c.code, c.category, `負責業務:${userById(s, c.ownerId)?.name || '未指派'}`].filter(Boolean).join('|')}
             </Txt>
           </View>
-          <Chip label={type} tone={type === '初次' ? 'teal' : 'orange'} />
+          <GlowChip tone={type === '初次' ? 'teal' : 'orange'} label={type} icon={type === '初次' ? LIST.icUser : LIST.icPeople} />
         </Row>
       </View>
 
-      <Segmented
+      <GlassSegment
         value={tab}
         onChange={setTab}
-        style={{ marginBottom: SP.md }}
+        compact
+        style={{ marginBottom: SP.lg }}
         options={[
           { value: 'overview', label: '總覽' },
           { value: 'company', label: '公司資料' },
@@ -220,14 +224,14 @@ function Overview({ c, goto }: { c: Customer; goto: (t: Tab) => void }) {
       </Block>
 
       {todos.length ? (
-        <Card style={{ marginBottom: SP.md, paddingVertical: SP.md }}>
-          <Txt size={T.small} weight="700" color={C.teal} style={{ marginBottom: 4 }}>
+        <GlassFrame kind="big" padding={14} style={{ marginBottom: SP.md + 4 }}>
+          <Txt weight="800" color={C.teal} style={{ marginBottom: 4 }}>
             待辦事項({todos.length})
           </Txt>
           {todos.slice(0, 3).map((t) => (
             <Checkbox key={t.id} checked={t.done} onPress={() => toggleTodo(t.id)} label={t.content} sub={t.due ? `期限 ${fmtShortDate(t.due)}・${userById(s, t.ownerId)?.name || ''}` : userById(s, t.ownerId)?.name} />
           ))}
-        </Card>
+        </GlassFrame>
       ) : null}
 
       <Row gap={SP.md}>
@@ -252,22 +256,23 @@ function fieldName(key: string): string {
 
 function Block({ title, icon, link, onLink, tone, children }: { title: string; icon?: string; link?: string; onLink?: () => void; tone?: 'orange' | 'red'; children: React.ReactNode }) {
   return (
-    <View style={[styles.block, tone === 'orange' && styles.blockOrange, tone === 'red' && styles.blockRed]}>
-      <Row style={{ justifyContent: 'space-between', marginBottom: 4 }}>
-        <Txt size={T.small} weight="700" color={tone === 'orange' ? C.orange : tone === 'red' ? '#FF8A86' : C.teal}>
+    <GlassFrame kind={tone === 'orange' ? 'rowOn' : 'big'} padding={14} style={{ marginBottom: SP.md + 4 }}>
+      <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+        <Txt weight="800" color={tone === 'orange' ? '#FFB04A' : tone === 'red' ? '#FF8A86' : C.teal}>
           {icon ? `${icon} ` : ''}
           {title}
         </Txt>
         {link ? (
-          <Pressable onPress={onLink} hitSlop={8}>
+          <Pressable onPress={onLink} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Txt size={T.tiny + 1} color={C.text2}>
-              {link} ›
+              {link}
             </Txt>
+            <Image source={HOME_UI.chevron} style={{ width: 11, height: 11, opacity: 0.8 }} />
           </Pressable>
         ) : null}
       </Row>
       {children}
-    </View>
+    </GlassFrame>
   );
 }
 
@@ -373,9 +378,9 @@ function Company({ c, canEdit, onEdit }: { c: Customer; canEdit: boolean; onEdit
 
 function Sec({ no, title, children }: { no: string; title: string; children: React.ReactNode }) {
   return (
-    <Card style={{ marginBottom: SP.md }}>
+    <GlassFrame kind="big" padding={14} style={{ marginBottom: SP.md + 4 }}>
       <Row style={{ justifyContent: 'space-between', marginBottom: SP.sm }}>
-        <Txt weight="700" color={C.teal}>
+        <Txt weight="800" color={C.teal}>
           {title}
         </Txt>
         <View style={styles.no}>
@@ -385,7 +390,7 @@ function Sec({ no, title, children }: { no: string; title: string; children: Rea
         </View>
       </Row>
       {children}
-    </Card>
+    </GlassFrame>
   );
 }
 
@@ -405,7 +410,7 @@ function Visits({ c }: { c: Customer }) {
         const cats = categoriesOf(v);
         const line = kind === 'general' ? (v.ai?.generalNotes || []).join('、') || '一般接洽' : cats.c2?.[0]?.text || cats.c1?.[0]?.text || '';
         return (
-          <Pressable key={v.id} onPress={() => router.push(`/visit/${v.id}`)} style={({ pressed }) => [styles.visit, pressed && { opacity: 0.8 }]}>
+          <GlassFrame key={v.id} kind="row" padding={14} style={{ marginBottom: SP.md }} onPress={() => router.push(`/visit/${v.id}`)}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Txt weight="700">
                 {fmtDate(v.visitAt)}・{v.visitType}
@@ -421,7 +426,7 @@ function Visits({ c }: { c: Customer }) {
                 {line}
               </Txt>
             ) : null}
-          </Pressable>
+          </GlassFrame>
         );
       })}
     </>
@@ -435,10 +440,10 @@ function Prefs({ c, canDelete }: { c: Customer; canDelete: boolean }) {
   return (
     <>
       {prefs.map((p) => (
-        <Card key={p.id} tone={p.type === 'avoid' ? 'danger' : 'default'} style={{ marginBottom: SP.sm }}>
+        <GlassFrame key={p.id} kind="row" padding={14} style={{ marginBottom: SP.md }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <Row gap={6}>
-              <Chip label={p.type === 'avoid' ? '避免事項' : '偏好'} tone={p.type === 'avoid' ? 'red' : 'teal'} />
+              <GlowChip tone={p.type === 'avoid' ? 'red' : 'teal'} label={p.type === 'avoid' ? '避免事項' : '偏好'} dot={p.type === 'avoid'} />
               <Chip label={p.sensitivity === 'restricted' ? '限定' : '一般'} tone="gray" />
             </Row>
             {canDelete ? (
@@ -460,7 +465,7 @@ function Prefs({ c, canDelete }: { c: Customer; canDelete: boolean }) {
             對象:{p.target === 'contact' ? '聯絡人' : '客戶'}({p.targetName})・{fmtDate(p.createdAt)}
             {p.sourceVisitId ? '・來源:拜訪紀錄' : ''}
           </Txt>
-        </Card>
+        </GlassFrame>
       ))}
     </>
   );

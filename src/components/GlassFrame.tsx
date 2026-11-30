@@ -10,6 +10,7 @@ const SPEC: Record<Kind, { corner: number; glowX: number; glowY: number; radius:
   big: { corner: 34.7, glowX: 7.5, glowY: 9.3, radius: 20 }, // 今日拜訪等大卡片
   mini: { corner: 32, glowX: 8.8, glowY: 9, radius: 18 }, // 待確認、上傳狀態
   row: { corner: 36.45, glowX: 14.3, glowY: 15.4, radius: 16 }, // 清單列(今日待辦)
+  rowOn: { corner: 36.45, glowX: 5.1, glowY: 8.1, radius: 18 }, // 選中的清單列(橘色)
 };
 
 function Slices({ src, c }: { src: Record<string, ImageSourcePropType>; c: number }) {

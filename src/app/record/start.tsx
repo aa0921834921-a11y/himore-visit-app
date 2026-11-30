@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, ImageSourcePropType, Pressable, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   getRecordingPermissionsAsync,
@@ -8,10 +8,8 @@ import {
 import { Header, Screen } from "../../components/Screen";
 import {
   Button,
-  Card,
   Chip,
   Icon,
-  KeyValue,
   ListRow,
   Notice,
   Row,
@@ -36,27 +34,31 @@ import {
 } from "../../store/selectors";
 import { createDraftVisit } from "../../store/actions";
 import type { InputSource } from "../../types";
-import type { IconName } from "../../assets";
+import { HOME_UI, LIST, RUI, type IconName } from "../../assets";
+import { GlassFrame } from "../../components/GlassFrame";
+import { BigOrangeButton, ChoiceRow, DarkChip, GlowChip, OrangeChip, PageHead } from "../../components/ListUI";
 
 // S03 開始記錄(文案 T-S03-01~T-S03-11)。原 S07 補充資訊併入本頁:客戶與題組可略過。
 
 type Method = InputSource | "import";
 
-const SOURCES: { key: Method; icon: IconName; title: string; sub: string }[] = [
-  { key: "recording", icon: "mic", title: "錄音", sub: "需先取得客戶同意" },
+const SOURCES: { key: Method; icon: IconName; img: ImageSourcePropType; title: string; sub: string }[] = [
+  { key: "recording", icon: "mic", img: RUI.mic, title: "錄音", sub: "需先取得客戶同意" },
   {
     key: "import",
     icon: "upload",
+    img: RUI.upload,
     title: "匯入錄音檔",
     sub: "用手機內建錄音 App 錄好(適合長時間拜訪)",
   },
   {
     key: "dictation",
     icon: "dictate",
+    img: RUI.dictate,
     title: "業務口述",
     sub: "拜訪後由我口述(建議)",
   },
-  { key: "text", icon: "text", title: "文字輸入", sub: "手動輸入拜訪內容" },
+  { key: "text", icon: "text", img: RUI.text, title: "文字輸入", sub: "手動輸入拜訪內容" },
 ];
 
 export default function StartRecord() {
@@ -173,9 +175,9 @@ export default function StartRecord() {
       header={<Header title="開始記錄" />}
       footer={
         selecting ? undefined : (
-          <Button
+          <BigOrangeButton
             title="開始記錄"
-            icon={SOURCES.find((x) => x.key === source)?.icon}
+            icon={SOURCES.find((x) => x.key === source)?.img}
             onPress={start}
           />
         )
@@ -204,32 +206,48 @@ export default function StartRecord() {
         </>
       ) : (
         <>
-          <Card style={{ marginTop: SP.lg }}>
-            <Row style={{ justifyContent: "space-between" }}>
-              <Txt size={T.small} color={C.text2}>
-                客戶
-              </Txt>
-              {sch ? (
-                <Chip label="已安排" tone="gray" icon="lock" />
-              ) : (
-                <Chip label="可略過" tone="gray" />
-              )}
-            </Row>
-            <Pressable
-              disabled={!!sch}
-              onPress={() => setPickCustomer(true)}
-              style={styles.pick}
-            >
-              <Txt
-                size={T.h3}
-                weight="700"
-                style={{ flex: 1 }}
-                color={customer ? C.text : C.text3}
-              >
-                {customer?.name || "選擇客戶(可稍後由 AI 建議)"}
-              </Txt>
-              {!sch ? <Icon name="down" size={18} color={C.text2} /> : null}
-            </Pressable>
+          <GlassFrame kind="big" padding={14} style={{ marginTop: SP.sm }} overlay={<Image source={LIST.glowBR} style={styles.glow} resizeMode="stretch" />}>
+            <View style={{ flexDirection: "row" }}>
+              {customer ? (
+                <>
+                  <View style={styles.avatar}>
+                    <Image source={LIST.avatarRing} style={{ position: "absolute", left: 0, top: 0, width: 64, height: 64 }} />
+                    <Txt size={26} weight="800" color="#EAF6F8">
+                      {customer.name.charAt(0)}
+                    </Txt>
+                  </View>
+                  <View style={styles.vsep} />
+                </>
+              ) : null}
+              <View style={{ flex: 1 }}>
+                <Row style={{ justifyContent: "space-between" }}>
+                  <GlowChip tone="teal" label="客戶" />
+                  <DarkChip label={sch ? "已安排" : "可略過"} />
+                </Row>
+                <Pressable disabled={!!sch} onPress={() => setPickCustomer(true)} style={styles.pick}>
+                  <Txt size={customer ? 22 : T.body} weight="800" style={{ flex: 1 }} color={customer ? C.text : C.text3}>
+                    {customer?.name || "選擇客戶(可稍後由 AI 建議)"}
+                  </Txt>
+                  {!sch ? <Image source={HOME_UI.chevron} style={styles.down} /> : null}
+                </Pressable>
+                <View style={styles.kv}>
+                  <Image source={LIST.icPeople} style={[styles.kvIcon, { tintColor: "#EEF3F5" }]} />
+                  <Txt size={T.small} color={C.text2} style={{ width: 70 }}>
+                    拜訪類型
+                  </Txt>
+                  <Txt weight="800">{visitType}</Txt>
+                </View>
+                <Pressable disabled={!!sch} onPress={() => setPickSet(true)} style={styles.kv}>
+                  <Image source={RUI.layers} style={styles.kvIcon} />
+                  <Txt size={T.small} color={C.text2} style={{ width: 70 }}>
+                    題組
+                  </Txt>
+                  <Txt weight="700" style={{ flex: 1 }} numberOfLines={2} color={set ? C.text : C.text3}>
+                    {set?.name || (sch ? "未指定" : "選擇題組(可略過)")}
+                  </Txt>
+                </Pressable>
+              </View>
+            </View>
             {!sch && !customer ? (
               // 初次拜訪的新客戶:現場拍名片,自動建立客戶並帶入這次拜訪
               <Pressable onPress={() => setCardOpen(true)} style={styles.cardBtn} accessibilityRole="button" accessibilityLabel="拍名片建立新客戶">
@@ -242,71 +260,28 @@ export default function StartRecord() {
                     初次拜訪適用:AI 讀出公司與聯絡人,建立後自動帶入
                   </Txt>
                 </View>
-                <Icon name="right" size={16} color={C.teal} />
+                <Image source={HOME_UI.chevron} style={{ width: 14, height: 14 }} />
               </Pressable>
             ) : null}
-            <KeyValue k="拜訪類型" v={visitType} />
-            <Pressable disabled={!!sch} onPress={() => setPickSet(true)}>
-              <KeyValue
-                k="題組"
-                v={set?.name || (sch ? "未指定" : "選擇題組(可略過)")}
-              />
-            </Pressable>
             {set ? (
-              <Row style={{ marginTop: SP.xs }}>
-                <Chip label={`必答題 ${requiredCount} 題`} tone="orange" />
-                <Chip label={`共 ${set.items.length} 題`} tone="gray" />
+              <Row gap={SP.md} style={{ marginTop: SP.md, justifyContent: "center" }}>
+                <OrangeChip label={`必答題 ${requiredCount} 題`} icon={RUI.check} />
+                <DarkChip label={`共 ${set.items.length} 題`} icon={RUI.list} />
               </Row>
             ) : null}
             {sch ? (
-              <Txt
-                size={T.tiny + 1}
-                color={C.text3}
-                style={{ marginTop: SP.md }}
-              >
+              <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.md }}>
                 客戶、類型與題組由管理者安排,無法修改
               </Txt>
             ) : null}
-          </Card>
+          </GlassFrame>
 
-          <SectionTitle title="記錄方式" />
-          {SOURCES.map((x) => {
-            const on = source === x.key;
-            return (
-              <Pressable
-                key={x.key}
-                onPress={() => setSource(x.key)}
-                style={[styles.source, on && styles.sourceOn]}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-              >
-                <View
-                  style={[
-                    styles.sourceIcon,
-                    on && {
-                      borderColor: C.orange,
-                      backgroundColor: C.orangeDim,
-                    },
-                  ]}
-                >
-                  <Icon
-                    name={x.icon}
-                    size={26}
-                    color={on ? C.orange : C.text2}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Txt size={T.h3} weight="700">
-                    {x.title}
-                  </Txt>
-                  <Txt size={T.small} color={C.text2}>
-                    {x.sub}
-                  </Txt>
-                </View>
-                {on ? <Icon name="check" size={22} color={C.orange} /> : null}
-              </Pressable>
-            );
-          })}
+          <View style={{ marginTop: SP.lg }}>
+            <PageHead title="記錄方式" small />
+          </View>
+          {SOURCES.map((x) => (
+            <ChoiceRow key={x.key} title={x.title} sub={x.sub} icon={x.img} on={source === x.key} onPress={() => setSource(x.key)} />
+          ))}
           {source === "recording" ? (
             <Notice
               tone="yellow"
@@ -384,6 +359,12 @@ export default function StartRecord() {
 }
 
 const styles = StyleSheet.create({
+  glow: { position: "absolute", right: -4, bottom: -7, width: 200, height: 200 * (247 / 600), opacity: 0.9 },
+  avatar: { width: 64, height: 64, alignItems: "center", justifyContent: "center", alignSelf: "center" },
+  vsep: { width: 1, backgroundColor: "rgba(0,229,255,0.3)", marginHorizontal: SP.md },
+  down: { width: 16, height: 16, transform: [{ rotate: "90deg" }], opacity: 0.85 },
+  kv: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
+  kvIcon: { width: 18, height: 18 },
   cardBtn: {
     flexDirection: "row",
     alignItems: "center",

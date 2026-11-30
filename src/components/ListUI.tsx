@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, ImageSourcePropType, Pressable, StyleProp, StyleSheet, TextInput, View, ViewStyle } from 'react-native';
+import { Image, ImageSourcePropType, Platform, Pressable, StyleProp, StyleSheet, TextInput, View, ViewStyle } from 'react-native';
 import { HOME, HOME_UI, LIST, RUI } from '../assets';
 import { C, SP, T } from '../theme';
 import { Txt } from './ui';
@@ -141,7 +141,7 @@ export function CustomerCard({
   /** 放在公司名稱同一行右邊的標籤(不會擠到下面的日期) */
   badge?: React.ReactNode;
 }) {
-  const initial = name.replace(/^(股份有限公司|有限公司)/, '').trim().charAt(0) || '?';
+  const initial = name.replace(/^\d{1,2}:\d{2}\s*/, '').trim().charAt(0) || '?';
   return (
     <GlassFrame kind="big" padding={12} style={{ marginBottom: SP.md + 6 }} onPress={onPress} overlay={<Image source={LIST.glowBR} style={styles.glow} resizeMode="stretch" />}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -202,7 +202,8 @@ const FIELD_CAP = FIELD_H * (104 / 168);
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', marginTop: SP.md, marginBottom: SP.md },
   field: { height: FIELD_H, flexDirection: 'row', alignItems: 'center', gap: SP.sm, paddingHorizontal: 22, marginHorizontal: -4 },
-  input: { flex: 1, color: C.text, fontSize: T.body, paddingVertical: 0, height: 40 },
+  // 網頁版點進輸入框時不要出現瀏覽器預設的方框
+  input: { flex: 1, minWidth: 0, width: 10, color: C.text, fontSize: T.body, paddingVertical: 0, height: 40, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   seg: { flex: 1, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   segSep: { width: 1, height: 26, backgroundColor: 'rgba(0,229,255,0.25)' },
   chip: { height: 32, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 14, alignSelf: 'flex-end' },
@@ -218,6 +219,7 @@ const styles = StyleSheet.create({
   bigSep: { width: 1.5, height: 26, backgroundColor: 'rgba(255,255,255,0.55)' },
   sock: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   rowSep: { width: 1, height: 38, backgroundColor: 'rgba(0,229,255,0.3)', marginHorizontal: SP.md },
+  inSep: { width: 1, height: 24, backgroundColor: 'rgba(0,229,255,0.35)', marginHorizontal: 2 },
   hline: { width: 56, height: 10, opacity: 0.6 },
 });
 
@@ -286,5 +288,51 @@ export function ChoiceRow({ title, sub, icon, on, onPress }: { title: string; su
         {on ? <Image source={RUI.checkO} style={{ width: 28, height: 28 }} /> : <Image source={HOME_UI.chevron} style={{ width: 16, height: 16, opacity: 0.85 }} />}
       </View>
     </GlassFrame>
+  );
+}
+
+/** 玻璃膠囊輸入框:左邊圖示+分隔線,可選擇顯示/隱藏密碼 */
+export function GlassInput({
+  icon,
+  value,
+  onChangeText,
+  placeholder,
+  secure,
+  eye,
+  eyeOff,
+  error,
+  ...rest
+}: {
+  icon: ImageSourcePropType;
+  value: string;
+  onChangeText: (t: string) => void;
+  placeholder: string;
+  secure?: boolean;
+  eye?: ImageSourcePropType;
+  eyeOff?: ImageSourcePropType;
+  error?: boolean;
+} & Omit<React.ComponentProps<typeof TextInput>, 'value' | 'onChangeText' | 'placeholder' | 'secureTextEntry'>) {
+  const [show, setShow] = React.useState(false);
+  return (
+    <View style={[styles.field, { paddingRight: secure ? 24 : 22 }]}>
+      <Capsule l={LIST.fieldL} m={LIST.fieldM} r={LIST.fieldR} cap={FIELD_CAP} />
+      <Image source={icon} style={{ width: 24, height: 24 }} />
+      <View style={styles.inSep} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor="#8FA5AC"
+        secureTextEntry={secure && !show}
+        style={[styles.input, error && { color: '#FFB4B0' }]}
+        accessibilityLabel={placeholder}
+        {...rest}
+      />
+      {secure && eye && eyeOff ? (
+        <Pressable onPress={() => setShow((x) => !x)} hitSlop={10} accessibilityRole="button" accessibilityLabel={show ? '隱藏密碼' : '顯示密碼'}>
+          <Image source={show ? eye : eyeOff} style={{ width: 24, height: 24 }} />
+        </Pressable>
+      ) : null}
+    </View>
   );
 }

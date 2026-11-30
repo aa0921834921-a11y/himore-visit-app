@@ -163,14 +163,17 @@ export default function Home() {
         </>
       ) : null}
 
-      <OrangeTitle title={`今日待辦(${todos.length})`} />
+      <OrangeTitle title={`今日待辦(${todos.filter((t) => !t.done).length})`} />
       {todos.length === 0 ? (
         <Txt color={C.text2}>今天沒有到期的待辦。</Txt>
       ) : (
         todos.map((t) => (
-          <GlassFrame key={t.id} kind="row" padding={14} style={{ marginBottom: SP.sm + 4 }} onPress={() => toggleTodo(t.id)}>
+          // 點勾選框=完成/取消;點其他地方=打開客戶檔案
+          <GlassFrame key={t.id} kind="row" padding={14} style={{ marginBottom: SP.sm + 4 }} onPress={t.customerId ? () => router.push(`/customer/${t.customerId}`) : undefined}>
             <Row gap={SP.md}>
-              <Image source={t.done ? HOME_UI.cbOn : HOME_UI.cbOff} style={styles.cb} />
+              <Pressable onPress={() => toggleTodo(t.id)} hitSlop={12} accessibilityRole="checkbox" accessibilityState={{ checked: t.done }} accessibilityLabel={t.done ? '取消完成' : '標示完成'}>
+                <Image source={t.done ? HOME_UI.cbOn : HOME_UI.cbOff} style={styles.cb} />
+              </Pressable>
               <View style={{ flex: 1 }}>
                 <Txt weight="700" color={t.done ? C.text3 : C.text} style={t.done ? { textDecorationLine: 'line-through' } : undefined} numberOfLines={2}>
                   {t.content}
@@ -179,7 +182,7 @@ export default function Home() {
                   {`${customerById(s, t.customerId)?.name || ''}${t.due ? `・${t.due < today ? '已逾期 ' : ''}${fmtShortDate(t.due)}` : ''}`}
                 </Txt>
               </View>
-              <Image source={HOME_UI.chevron} style={styles.chev} />
+              {t.customerId ? <Image source={HOME_UI.chevron} style={styles.chev} /> : null}
             </Row>
           </GlassFrame>
         ))

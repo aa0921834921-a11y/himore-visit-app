@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { Screen } from '../../components/Screen';
-import { Button, Card, Icon, ListRow, Row, SectionTitle, Toggle, Txt } from '../../components/ui';
+import { Button, Toggle, Txt } from '../../components/ui';
+import { GlassFrame } from '../../components/GlassFrame';
+import { PageHead } from '../../components/ListUI';
 import { alertDialog, confirmDialog, promptDialog } from '../../components/Dialog';
-import { BRAND } from '../../assets';
+import { BRAND, HOME_UI, LIST, LOGIN, ME, RUI } from '../../assets';
 import { C, SP, T } from '../../theme';
 import { showToast, useAppState, useOnline } from '../../store/store';
 import { currentUser, pendingUploads } from '../../store/selectors';
@@ -56,45 +58,43 @@ export default function Me() {
 
   return (
     <Screen bg="base" bottomInset={false}>
-      <Txt size={T.h1} weight="700" style={{ marginTop: SP.md, marginBottom: SP.md }}>
-        我的
-      </Txt>
-      <Card>
-        <Row>
-          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.tealDim, borderColor: C.tealLine, borderWidth: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="user" size={28} color={C.teal} />
+      <Image source={LOGIN.word} style={{ width: 120, height: 120 / LOGIN.wordRatio, marginTop: SP.md }} />
+      <PageHead title="我的" />
+
+      <GlassFrame kind="big" padding={14} onPress={changePassword} overlay={<Image source={LIST.glowBR} style={styles.glow} resizeMode="stretch" />}>
+        <View style={styles.row}>
+          <View style={styles.avatar}>
+            <Image source={LIST.avatarRing} style={{ position: 'absolute', left: 0, top: 0, width: 60, height: 60 }} />
+            <Image source={LOGIN.user} style={{ width: 30, height: 30 }} />
           </View>
+          <View style={styles.vsep} />
           <View style={{ flex: 1 }}>
-            <Txt size={T.h3} weight="700">
+            <Txt size={T.h2} weight="800">
               {me.name}
             </Txt>
             <Txt size={T.small} color={C.text2}>
               {me.team}・{me.account}
             </Txt>
           </View>
-        </Row>
-      </Card>
+          <Image source={HOME_UI.chevron} style={styles.chev} />
+        </View>
+      </GlassFrame>
 
-      <SectionTitle title="設定" />
-      <ListRow title="個人設定" sub="變更密碼" left={<Icon name="user" size={20} color={C.text2} />} onPress={changePassword} />
-      <ListRow
-        title="通知設定"
-        sub="處理完成與待確認提醒"
-        left={<Icon name="bell" size={20} color={C.text2} />}
-        right={<Toggle value={s.settings.notifyEnabled} onChange={(v) => updateSettings({ notifyEnabled: v })} />}
-      />
-      <ListRow
+      <Sec icon={LOGIN.gear} title="設定" />
+      <MeRow icon={LIST.icUser} title="個人設定" sub="變更密碼" onPress={changePassword} />
+      <MeRow icon={ME.bell} title="通知設定" sub="處理完成與待確認提醒" right={<Toggle value={s.settings.notifyEnabled} onChange={(v) => updateSettings({ notifyEnabled: v })} />} />
+      <MeRow
+        icon={LIST.icSync}
         title="資料同步設定"
         sub={s.settings.uploadOnWifiOnly ? '僅在 Wi-Fi 時上傳' : '有網路就上傳'}
-        left={<Icon name="sync" size={20} color={C.text2} />}
         right={<Toggle value={s.settings.uploadOnWifiOnly} onChange={(v) => updateSettings({ uploadOnWifiOnly: v })} />}
       />
 
-      <SectionTitle title="上傳與儲存" />
-      <ListRow
+      <Sec icon={RUI.upload} title="上傳與儲存" />
+      <MeRow
+        icon={pend.length ? RUI.upload : ME.cloudCheck}
         title={`離線紀錄:${pend.length} 筆待補傳`}
         sub={online ? (pend.length ? '有網路時會自動補傳' : '全部已上傳') : '目前離線,恢復連線後自動補傳'}
-        left={<Icon name={pend.length ? 'upload' : 'uploaded'} size={20} color={pend.length ? C.teal : C.text2} />}
         right={
           pend.length ? (
             <Button
@@ -108,20 +108,19 @@ export default function Me() {
                 showToast('開始補傳', 'info');
               }}
             />
-          ) : null
+          ) : undefined
         }
       />
-      <ListRow title={`儲存空間:已使用 ${fmtBytes(usage)}`} sub={`錄音保存 ${s.settings.retentionDays} 天後自動刪除`} left={<Icon name="folder" size={20} color={C.text2} />} right={null} />
-
-      <ListRow title="AI 伺服器" sub={ai.isMock ? '目前使用模擬 AI(示範用)' : ai.name} left={<Icon name="ai" size={20} color={ai.isMock ? C.text2 : C.teal} />} onPress={() => setAiOpen(true)} />
+      <MeRow icon={ME.folder} title={`儲存空間:已使用 ${fmtBytes(usage)}`} sub={`錄音保存 ${s.settings.retentionDays} 天後自動刪除`} />
+      <MeRow icon={ME.ai} title="AI 伺服器" sub={ai.isMock ? '目前使用模擬 AI(示範用)' : ai.name} onPress={() => setAiOpen(true)} />
       <Sheet visible={aiOpen} onClose={() => setAiOpen(false)} title="AI 伺服器設定">
         <AiServerForm onSaved={() => setAiOpen(false)} />
       </Sheet>
 
-      <SectionTitle title="其他" />
-      <ListRow
+      <Sec icon={ME.grid} title="其他" />
+      <MeRow
+        icon={ME.megaphone}
         title="關於哈鏌 App"
-        left={<Icon name="robot" size={20} color={C.text2} />}
         onPress={() =>
           alertDialog(
             '哈鏌智慧業務情報管理平台 POC',
@@ -137,3 +136,52 @@ export default function Me() {
     </Screen>
   );
 }
+
+/** 區塊標題:圖示+標題+右側漸淡分隔光線 */
+function Sec({ icon, title }: { icon: number; title: string }) {
+  return (
+    <View style={styles.sec}>
+      <Image source={icon} style={{ width: 24, height: 24 }} />
+      <Txt size={T.h3} weight="800">
+        {title}
+      </Txt>
+      <View style={styles.secLine} />
+    </View>
+  );
+}
+
+/** 設定列:清單玻璃框+左側圓角方形圖示底座+右側開關或箭頭 */
+function MeRow({ icon, title, sub, right, onPress }: { icon: number; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void }) {
+  return (
+    <GlassFrame kind="row" padding={2} style={{ marginBottom: 0 }} onPress={onPress}>
+      <View style={[styles.row, { paddingHorizontal: 8, paddingVertical: 2 }]}>
+        <View style={styles.tile}>
+          <Image source={ME.tile} style={{ position: 'absolute', left: 0, top: 0, width: 44, height: 44 }} />
+          <Image source={icon} style={{ width: 22, height: 22 }} />
+        </View>
+        <View style={{ flex: 1, marginLeft: SP.md }}>
+          <Txt weight="800" numberOfLines={1}>
+            {title}
+          </Txt>
+          {sub ? (
+            <Txt size={T.small} color={C.text2} numberOfLines={1}>
+              {sub}
+            </Txt>
+          ) : null}
+        </View>
+        {right ?? (onPress ? <Image source={HOME_UI.chevron} style={styles.chev} /> : null)}
+      </View>
+    </GlassFrame>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center' },
+  avatar: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
+  vsep: { width: 1, height: 44, backgroundColor: 'rgba(0,229,255,0.3)', marginHorizontal: SP.md },
+  chev: { width: 15, height: 15, opacity: 0.85, marginLeft: SP.sm },
+  glow: { position: 'absolute', right: -4, bottom: -7, width: 200, height: 200 * (247 / 600), opacity: 0.9 },
+  sec: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: SP.lg, marginBottom: SP.sm },
+  secLine: { flex: 1, height: 1, marginLeft: SP.sm, backgroundColor: 'rgba(0,229,255,0.28)' },
+  tile: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+});

@@ -13,7 +13,6 @@ import {
   ListRow,
   Notice,
   Row,
-  SectionTitle,
   Txt,
 } from "../../components/ui";
 import { CustomerPicker } from "../../components/Pickers";
@@ -36,7 +35,7 @@ import { createDraftVisit } from "../../store/actions";
 import type { InputSource } from "../../types";
 import { HOME_UI, LIST, RUI, type IconName } from "../../assets";
 import { GlassFrame } from "../../components/GlassFrame";
-import { BigOrangeButton, ChoiceRow, DarkChip, GlowChip, OrangeChip, PageHead } from "../../components/ListUI";
+import { BigOrangeButton, ChoiceRow, CustomerCard, DarkChip, GlowChip, OrangeChip, PageHead } from "../../components/ListUI";
 
 // S03 開始記錄(文案 T-S03-01~T-S03-11)。原 S07 補充資訊併入本頁:客戶與題組可略過。
 
@@ -185,24 +184,29 @@ export default function StartRecord() {
     >
       {selecting ? (
         <>
-          <SectionTitle title="選擇今日拜訪" />
+          <View style={styles.selHead}>
+            <Image source={LIST.icCalendar} style={{ width: 26, height: 26, tintColor: C.teal }} />
+            <Txt size={T.h2} weight="800">
+              選擇今日拜訪
+            </Txt>
+          </View>
           {todays.map((x) => {
             const c = customerById(s, x.customerId);
             return (
-              <ListRow
+              <CustomerCard
                 key={x.id}
-                title={`${x.time} ${c?.name || ""}`}
+                name={`${x.time}  ${c?.name || "未指定客戶"}`}
+                icon={c ? undefined : LIST.docClock}
                 sub={`題組:${setById(s, x.questionSetId)?.name || "未指定"}・${x.visitType}`}
+                subIcon={false}
+                chevron
                 onPress={() => setScheduleId(x.id)}
               />
             );
           })}
-          <Button
-            title="這是臨時拜訪"
-            variant="secondary"
-            onPress={() => setAdhoc(true)}
-            style={{ marginTop: SP.md }}
-          />
+          <View style={{ marginTop: SP.sm }}>
+            <BigOrangeButton title="這是臨時拜訪" onPress={() => setAdhoc(true)} />
+          </View>
         </>
       ) : (
         <>
@@ -359,6 +363,7 @@ export default function StartRecord() {
 }
 
 const styles = StyleSheet.create({
+  selHead: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: SP.md, marginBottom: SP.md },
   glow: { position: "absolute", right: -4, bottom: -7, width: 200, height: 200 * (247 / 600), opacity: 0.9 },
   avatar: { width: 64, height: 64, alignItems: "center", justifyContent: "center", alignSelf: "center" },
   vsep: { width: 1, backgroundColor: "rgba(0,229,255,0.3)", marginHorizontal: SP.md },

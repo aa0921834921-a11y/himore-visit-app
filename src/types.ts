@@ -385,6 +385,7 @@ export interface Todo {
   ownerId: string;
   due?: string;
   done: boolean;
+  doneAt?: string; // 完成日 YYYY-MM-DD(當天完成的仍留在首頁今日待辦,可取消)
   createdAt: string;
 }
 

@@ -85,8 +85,8 @@ export const CTL = {
   checkboxOn: require('../assets/ui/ctl/c012.png'), // C-012
   radioOff: require('../assets/ui/ctl/c013.png'), // C-013
   radioOn: require('../assets/ui/ctl/c014.png'), // C-014
-  toggleOff: require('../assets/ui/ctl/c015.png'), // C-015
-  toggleOn: require('../assets/ui/ctl/c016.png'), // C-016
+  toggleOff: require('../assets/ui/onb/switch_off.png'), // C-015
+  toggleOn: require('../assets/ui/onb/switch_on.png'), // C-016
 };
 
 export const STATE = {
@@ -172,6 +172,7 @@ export const LIST = {
   divider: require('../assets/ui/list/divider.png'),
   glowBR: require('../assets/ui/list/glow_br.png'), // 客戶卡片右下角橘光
   docClock: require('../assets/ui/list/ic_doc_clock.png'), // 未指定客戶的拜訪
+  empty: require('../assets/ui/list/empty.png'), // 沒有資料(資料夾+放大鏡+發光底座)
 };
 
 /** 開始記錄頁(GPT 設計稿):返回鈕、標題光線、圖示底座、記錄方式圖示、勾 */
@@ -188,4 +189,42 @@ export const RUI = {
   check: require('../assets/ui/rec/ic_check.png'),
   layers: require('../assets/ui/rec/ic_layers.png'),
   list: require('../assets/ui/rec/ic_list.png'),
+};
+
+/** 登入頁(GPT 設計稿):官方標誌(圖形上色+白色字樣)、標誌底座、欄位圖示 */
+export const LOGIN = {
+  mark: require('../assets/ui/login/logo_mark.png'),
+  markRatio: 465 / 405,
+  word: require('../assets/ui/login/logo_word.png'),
+  wordRatio: 753 / 110,
+  base: require('../assets/ui/login/logo_base.png'),
+  building: require('../assets/ui/login/ic_building.png'),
+  lockLine: require('../assets/ui/login/ic_lock_line.png'),
+  user: require('../assets/ui/login/ic_user_solid.png'),
+  lock: require('../assets/ui/login/ic_lock_solid.png'),
+  eye: require('../assets/ui/login/ic_eye.png'),
+  eyeOff: require('../assets/ui/login/ic_eye_off.png'),
+  login: require('../assets/ui/login/ic_login.png'),
+  gear: require('../assets/ui/login/ic_gear.png'),
+  info: require('../assets/ui/login/ic_info.png'),
+  shield: require('../assets/ui/login/ic_shield.png'),
+};
+
+/** 初始設定頁(GPT 設計稿):麥克風/鈴鐺插圖、播放鍵 */
+export const ONB = {
+  mic: require('../assets/ui/onb/ill_mic.png'),
+  bell: require('../assets/ui/onb/ill_bell.png'),
+  play: require('../assets/ui/onb/ic_play.png'),
+  cards: [require('../assets/ui/onb/onb_1.png'), require('../assets/ui/onb/onb_2.png'), require('../assets/ui/onb/onb_3.png')],
+};
+
+/** 「我的」頁(GPT 設計稿):圖示底座、各列圖示 */
+export const ME = {
+  tile: require('../assets/ui/me/tile.png'),
+  bell: require('../assets/ui/me/ic_bell_line.png'),
+  cloudCheck: require('../assets/ui/me/ic_cloud_check.png'),
+  folder: require('../assets/ui/me/ic_folder_line.png'),
+  ai: require('../assets/ui/me/ic_ai_chip.png'),
+  megaphone: require('../assets/ui/me/ic_megaphone.png'),
+  grid: require('../assets/ui/me/ic_grid.png'),
 };

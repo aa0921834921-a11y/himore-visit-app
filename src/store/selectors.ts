@@ -44,7 +44,7 @@ export function pendingUploads(s: AppState, userId?: string): Visit[] {
 export function todosDue(s: AppState, userId: string): Todo[] {
   const t = ymd();
   return s.todos
-    .filter((x) => x.ownerId === userId && !x.done && x.due && x.due <= t)
+    .filter((x) => x.ownerId === userId && x.due && x.due <= t && (!x.done || x.doneAt === t)) // 今天完成的仍顯示(可取消),隔天才移除
     .sort((a, b) => (a.due || '').localeCompare(b.due || ''));
 }
 

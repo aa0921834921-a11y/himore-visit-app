@@ -16,7 +16,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, SP, T } from '../theme';
 import { Loader } from './Loader';
-import { CTL, ICON, IconName, STATE } from '../assets';
+import { CTL, ICON, IconName, LIST } from '../assets';
 
 // ---------- 文字 ----------
 type TxtProps = React.ComponentProps<typeof Text> & {
@@ -275,7 +275,11 @@ export function Radio({ selected, onPress, label }: { selected: boolean; onPress
 export function Toggle({ value, onChange, disabled }: { value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <Pressable onPress={() => onChange(!value)} disabled={disabled} accessibilityRole="switch" accessibilityState={{ checked: value }} hitSlop={8} style={disabled ? { opacity: 0.4 } : undefined}>
-      <Image source={value ? CTL.toggleOn : CTL.toggleOff} style={{ width: 54, height: 20 }} resizeMode="contain" />
+      {/* GPT 設計稿的開關(開=青色亮面、關=深灰);兩張都先放好,切換時不閃 */}
+      <View style={{ width: 58, height: 30, alignItems: 'center', justifyContent: 'center' }}>
+        <Image source={CTL.toggleOff} style={{ position: 'absolute', width: 52, height: 24, opacity: value ? 0 : 1 }} resizeMode="contain" />
+        <Image source={CTL.toggleOn} style={{ position: 'absolute', width: 58, height: 29, opacity: value ? 1 : 0 }} resizeMode="contain" />
+      </View>
     </Pressable>
   );
 }
@@ -319,13 +323,19 @@ export function ListRow({ title, sub, left, right, onPress, style }: { title: st
   );
 }
 
+const EMPTY_RATIO = 392 / 600;
 export function EmptyState({ text, action }: { text: string; action?: React.ReactNode }) {
   return (
-    <View style={{ alignItems: 'center', paddingVertical: SP.xxl }}>
-      <Image source={STATE.empty} style={{ width: 120, height: 120, opacity: 0.85 }} resizeMode="contain" />
-      <Txt color={C.text2} center style={{ marginTop: SP.md, maxWidth: 280 }}>
-        {text}
-      </Txt>
+    <View style={{ alignItems: 'center', paddingVertical: SP.xl }}>
+      {/* GPT 設計稿:資料夾+放大鏡在發光底座上,下方文字兩側分隔光線 */}
+      <Image source={LIST.empty} style={{ width: 230, height: 230 * EMPTY_RATIO }} resizeMode="contain" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: SP.md }}>
+        <Image source={LIST.divider} style={{ width: 40, height: 10, opacity: 0.7 }} resizeMode="stretch" />
+        <Txt weight="700" color={C.text} center style={{ maxWidth: 240, letterSpacing: 1 }}>
+          {text}
+        </Txt>
+        <Image source={LIST.divider} style={{ width: 40, height: 10, opacity: 0.7 }} resizeMode="stretch" />
+      </View>
       {action ? <View style={{ marginTop: SP.lg }}>{action}</View> : null}
     </View>
   );

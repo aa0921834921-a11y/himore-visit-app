@@ -16,7 +16,7 @@ import type {
   User,
   Visit,
 } from '../types';
-import { pad, uid } from '../lib/util';
+import { pad, uid, ymd } from '../lib/util';
 import { getState, setState } from './store';
 import { customerVisitType, scheduleById } from './selectors';
 import { buildVisitReport } from '../services/report';
@@ -355,7 +355,7 @@ export function importCustomers(rows: CustomerImportRow[]): { added: number; ski
 
 // ---------- 待辦與偏好 ----------
 export function toggleTodo(id: string) {
-  setState((s) => ({ ...s, todos: s.todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
+  setState((s) => ({ ...s, todos: s.todos.map((t) => (t.id === id ? { ...t, done: !t.done, doneAt: !t.done ? ymd() : undefined } : t)) }));
 }
 
 export function deletePreference(id: string) {

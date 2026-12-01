@@ -301,9 +301,7 @@ export default function AdminCalendar() {
           </View>
           {sales.map((u) => {
             const items = dayItems.filter((x) => x.salesId === u.id);
-            const busy = items
-              .map((x) => [toMin(x.time), endMin(x)] as const)
-              .sort((p, q) => p[0] - q[0]);
+            const busy = items.map((x) => [toMin(x.time), endMin(x)] as const).sort((p, q) => p[0] - q[0]);
             // 空檔(至少 60 分鐘)才放「+ 安排」
             const gaps: [number, number][] = [];
             let cur = from;
@@ -530,15 +528,15 @@ export default function AdminCalendar() {
 
   const statCard = (label: string, value: number, icon: ImageSourcePropType, color: string) => (
     <View key={label} style={styles.statWrap}>
-      <GlassFrame kind="mini" padding={14} style={{ flex: 1, overflow: 'hidden' }}>
-        <Image source={icon} style={styles.statBig} />
+      {/* 淡淡的大圖示放在 overlay:會被裁切在卡片圓角內,不會超出外框 */}
+      <GlassFrame kind="mini" padding={narrow ? 12 : 14} style={{ flex: 1 }} overlay={<Image source={icon} style={[styles.statBig, narrow && { width: 52, height: 52, marginTop: -26, right: 10 }]} />}>
         <Row gap={8}>
           <Image source={icon} style={{ width: 22, height: 22 }} />
           <Txt size={T.small} weight="700" color={C.text2}>
             {label}
           </Txt>
         </Row>
-        <Txt size={30} weight="800" color={color} style={{ marginTop: 4 }}>
+        <Txt size={narrow ? 26 : 30} weight="800" color={color} style={{ marginTop: 4 }}>
           {value}
         </Txt>
       </GlassFrame>
@@ -549,54 +547,55 @@ export default function AdminCalendar() {
   return (
     <View>
       <PageTitle title="行事曆" right={<Button title="+ 安排拜訪" small full={false} onPress={() => openNew(mode === 'month' ? selDay : mode === 'day' ? anchor : today)} />} />
-      <Row gap={SP.md} style={{ flexWrap: 'wrap', marginBottom: SP.lg, alignItems: 'center' }}>
-        <Image source={CAL.icCalO} style={{ width: 34, height: 34 }} />
-        <GlassSegment
-          value={mode}
-          onChange={(v) => {
-            setMode(v);
-            setSelId('');
-          }}
-          options={[
-            { value: 'day', label: '日' },
-            { value: 'week', label: '週' },
-            { value: 'month', label: '月' },
-          ]}
-          style={{ width: 210 }}
-        />
-        <View style={styles.nav}>
-          <Capsule3 l={LIST.fieldL} m={LIST.fieldM} r={LIST.fieldR} cap={56 * (104 / 168)} />
-          <Pressable onPress={() => shift(-1)} hitSlop={10} accessibilityLabel="上一段" style={styles.navBtn}>
-            <Image
-              source={HOME_UI.chevron}
-              style={{
-                width: 16,
-                height: 16,
-                transform: [{ rotate: '180deg' }],
+      {/* 控制列:電腦一列排開;手機分三列(切換/日期+本週/業務),每列撐滿寬度 */}
+      <View style={[styles.ctrl, narrow && styles.ctrlNarrow]}>
+        <Row gap={SP.md} style={narrow ? { alignSelf: 'stretch' } : undefined}>
+          <Image source={CAL.icCalO} style={{ width: 34, height: 34 }} />
+          <GlassSegment
+            value={mode}
+            onChange={(v) => {
+              setMode(v);
+              setSelId('');
+            }}
+            options={[
+              { value: 'day', label: '日' },
+              { value: 'week', label: '週' },
+              { value: 'month', label: '月' },
+            ]}
+            style={narrow ? { flex: 1 } : { width: 210 }}
+          />
+        </Row>
+        <Row gap={SP.sm} style={narrow ? { alignSelf: 'stretch' } : undefined}>
+          <View style={[styles.nav, narrow && { flex: 1 }]}>
+            <Capsule3 l={LIST.fieldL} m={LIST.fieldM} r={LIST.fieldR} cap={56 * (104 / 168)} />
+            <Pressable onPress={() => shift(-1)} hitSlop={10} accessibilityLabel="上一段" style={styles.navBtn}>
+              <Image source={HOME_UI.chevron} style={{ width: 16, height: 16, transform: [{ rotate: '180deg' }] }} />
+            </Pressable>
+            <Txt weight="800" numberOfLines={1} style={narrow ? { flex: 1 } : { minWidth: 170 }} center>
+              {rangeLabel}
+            </Txt>
+            <Pressable onPress={() => shift(1)} hitSlop={10} accessibilityLabel="下一段" style={styles.navBtn}>
+              <Image source={HOME_UI.chevron} style={{ width: 16, height: 16 }} />
+            </Pressable>
+          </View>
+          <View style={{ height: 56, justifyContent: 'center' }}>
+            <Button
+              title={mode === 'day' ? '今天' : mode === 'week' ? '本週' : '本月'}
+              small
+              full={false}
+              variant="secondary"
+              style={{ marginTop: 0, marginBottom: 0 }}
+              onPress={() => {
+                setAnchor(today);
+                setSelDay(today);
               }}
             />
-          </Pressable>
-          <Txt weight="800" style={{ minWidth: 170 }} center>
-            {rangeLabel}
-          </Txt>
-          <Pressable onPress={() => shift(1)} hitSlop={10} accessibilityLabel="下一段" style={styles.navBtn}>
-            <Image source={HOME_UI.chevron} style={{ width: 16, height: 16 }} />
-          </Pressable>
-        </View>
-        <Button
-          title={mode === 'day' ? '今天' : mode === 'week' ? '本週' : '本月'}
-          small
-          full={false}
-          variant="secondary"
-          onPress={() => {
-            setAnchor(today);
-            setSelDay(today);
-          }}
-        />
-        <View style={{ width: 230 }}>
+          </View>
+        </Row>
+        <View style={narrow ? { alignSelf: 'stretch' } : { width: 230 }}>
           <GlassSelect icon={CAL.icUser} value={salesName} placeholder="全部業務" onPress={() => setPickSales(true)} onClear={() => setSalesFilter('')} />
         </View>
-      </Row>
+      </View>
 
       <View style={styles.stats}>
         {statCard('行程總數', stats.total, CAL.icCalT, '#5FF0E4')}
@@ -942,12 +941,15 @@ const styles = StyleSheet.create({
   statWrap: { flexGrow: 1, flexBasis: 150, minHeight: 96, padding: 6 },
   statBig: {
     position: 'absolute',
-    right: -6,
-    bottom: -10,
-    width: 84,
-    height: 84,
-    opacity: 0.14,
+    right: 12,
+    top: '50%',
+    marginTop: -32,
+    width: 64,
+    height: 64,
+    opacity: 0.12,
   },
+  ctrl: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SP.md, marginBottom: SP.lg },
+  ctrlNarrow: { flexDirection: 'column', alignItems: 'stretch', gap: SP.sm },
   nav: {
     height: 56,
     flexDirection: 'row',

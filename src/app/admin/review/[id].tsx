@@ -71,7 +71,7 @@ export default function AdminReview() {
               ・{x.kind === 'text' ? '補充文字' : '補充口述'}:{x.text || '(錄音)'}
             </Txt>
           ))}
-          {v.raw.attachments?.length ? <AttachmentList items={v.raw.attachments} /> : null}
+          {v.raw.attachments?.length ? <AttachmentList items={v.raw.attachments} visit={v} /> : null}
         </Panel>
       ) : null}
       <Panel title="五、主管審閱">

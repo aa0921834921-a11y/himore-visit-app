@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { AdminTable, CardStats, PageTitle, Pager, Panel } from '../../components/admin';
 import { Button, Checkbox, Chip, Field, Notice, Row, Segmented, Txt } from '../../components/ui';
@@ -11,6 +11,7 @@ import { audit } from '../../store/actions';
 import { buildVisitsCsv, saveCsv, VISIT_STATUS_LABEL } from '../../services/export';
 import { fmtShortDate, ymd } from '../../lib/util';
 import type { Visit } from '../../types';
+import { exportZipUrl, useSyncStatus } from '../../services/sync';
 
 const PAGE = 12;
 
@@ -47,6 +48,16 @@ export default function AdminVisits() {
   const month = ymd().slice(0, 7);
   const monthCount = s.visits.filter((v) => v.status !== 'draft' && ymd(new Date(v.visitAt)).startsWith(month)).length;
 
+  const sync = useSyncStatus();
+  const [withAudio, setWithAudio] = useState(true);
+  // 從中央資料伺服器打包原始檔(錄音、照片、文件)+每筆拜訪的報告摘要,依目前篩選的業務、客戶、日期
+  const downloadZip = async () => {
+    const url = exportZipUrl({ owner: sales === 'all' ? '' : sales, customer: customerId, from, to, audio: withAudio });
+    audit('export', `下載原始檔 ZIP(${sales === 'all' ? '全部業務' : userById(s, sales)?.name})`);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(url, '_blank');
+    else await Linking.openURL(url);
+  };
+
   const download = async () => {
     const csv = buildVisitsCsv(s, list, restricted);
     await saveCsv(`拜訪紀錄_${from}_${to}.csv`, csv);
@@ -56,7 +67,28 @@ export default function AdminVisits() {
 
   return (
     <View>
-      <PageTitle title="拜訪紀錄與匯出" right={<Button title="下載 CSV" small full={false} icon="download" disabled={!list.length} onPress={download} />} />
+      <PageTitle
+        title="拜訪紀錄與匯出"
+        right={
+          <Row gap={SP.sm}>
+            {sync.active ? <Button title="下載原始檔 ZIP" small full={false} variant="secondary" icon="download" disabled={!list.length} onPress={downloadZip} /> : null}
+            <Button title="下載 CSV" small full={false} icon="download" disabled={!list.length} onPress={download} />
+          </Row>
+        }
+      />
+      {sync.active ? (
+        <Panel>
+          <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }} gap={SP.sm}>
+            <View style={{ flex: 1, minWidth: 240 }}>
+              <Txt weight="800">中央資料伺服器</Txt>
+              <Txt size={T.small} color={C.text2}>
+                所有業務的拜訪紀錄都已同步到這裡。「下載原始檔 ZIP」會依下方篩選的業務、客戶、日期打包:每筆拜訪一個資料夾,含報告摘要、拜訪資料與原始錄音/照片/檔案(錄音保留 30 天)。
+              </Txt>
+            </View>
+            <Checkbox checked={withAudio} onPress={() => setWithAudio((x) => !x)} label="包含錄音檔" />
+          </Row>
+        </Panel>
+      ) : null}
       <Panel>
         <Txt size={T.small} color={C.text2} weight="600" style={{ marginBottom: 6 }}>
           業務

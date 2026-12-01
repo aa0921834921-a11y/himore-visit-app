@@ -36,7 +36,7 @@ import { createDraftVisit } from "../../store/actions";
 import type { InputSource } from "../../types";
 import { HOME_UI, LIST, RUI, type IconName } from "../../assets";
 import { GlassFrame } from "../../components/GlassFrame";
-import { BigOrangeButton, ChoiceRow, CustomerCard, DarkChip, GlowChip, OrangeChip, PageHead } from "../../components/ListUI";
+import { BigOrangeButton, ChoiceRow, CustomerCard, DarkChip, GlassSelect, GlowChip, OrangeChip, PageHead } from "../../components/ListUI";
 
 // S03 開始記錄(文案 T-S03-01~T-S03-11)。原 S07 補充資訊併入本頁:客戶與題組可略過。
 
@@ -213,29 +213,28 @@ export default function StartRecord() {
       ) : (
         <>
           <GlassFrame kind="big" padding={14} style={{ marginTop: SP.sm }} overlay={<Image source={LIST.glowBR} style={styles.glow} resizeMode="stretch" />}>
-            <View style={{ flexDirection: "row" }}>
-              {customer ? (
-                <>
-                  <View style={styles.avatar}>
-                    <Image source={LIST.avatarRing} style={{ position: "absolute", left: 0, top: 0, width: 64, height: 64 }} />
-                    <Txt size={26} weight="800" color="#EAF6F8">
-                      {customer.name.charAt(0)}
-                    </Txt>
-                  </View>
-                  <View style={styles.vsep} />
-                </>
-              ) : null}
-              <View style={{ flex: 1 }}>
+            <View>
+              <View>
                 <Row style={{ justifyContent: "space-between" }}>
                   <GlowChip tone="teal" label="客戶" />
                   <DarkChip label={sch ? "已安排" : "可略過"} />
                 </Row>
-                <Pressable disabled={!!sch} onPress={() => setPickCustomer(true)} style={styles.pick}>
-                  <Txt size={customer ? 22 : T.body} weight="800" style={{ flex: 1 }} color={customer ? C.text : C.text3}>
-                    {customer?.name || "選擇客戶(可稍後由 AI 建議)"}
+                <Row style={{ alignItems: "baseline", marginTop: SP.md, marginBottom: 8 }} gap={6}>
+                  <Txt size={T.h3} weight="800">
+                    選擇客戶
                   </Txt>
-                  {!sch ? <Image source={HOME_UI.chevron} style={styles.down} /> : null}
-                </Pressable>
+                  <Txt size={T.small} color={C.text2}>
+                    {sch ? "(依行程安排)" : "(可稍後由 AI 建議)"}
+                  </Txt>
+                </Row>
+                <GlassSelect
+                  icon={LIST.icPeople}
+                  value={customer?.name}
+                  placeholder="請選擇客戶"
+                  disabled={!!sch}
+                  onPress={() => setPickCustomer(true)}
+                  onClear={() => setCustomerId(undefined)}
+                />
                 <View style={styles.kv}>
                   <Image source={LIST.icPeople} style={[styles.kvIcon, { tintColor: "#EEF3F5" }]} />
                   <Txt size={T.small} color={C.text2} style={{ width: 70 }}>

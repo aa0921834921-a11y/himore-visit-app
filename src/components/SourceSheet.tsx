@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { isActive as syncActive, mediaUri } from '../services/sync';
 import { Sheet } from './Sheet';
 import { Chip, Icon, Row, Txt } from './ui';
 import { C, R, SP, T } from '../theme';
@@ -18,7 +19,8 @@ export function useSegmentPlayer(visit?: Visit) {
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
   const [playingId, setPlayingId] = useState<string | undefined>();
-  const canPlay = !!visit && me?.id === visit.salesId && !visit.raw.audioDeleted;
+  // 業務本人可回放;有中央資料伺服器時管理者也可回放(錄音保留 30 天)
+  const canPlay = !!visit && (me?.id === visit.salesId || (me?.role === 'admin' && syncActive())) && !visit.raw.audioDeleted;
 
   const audioFor = (sg: Segment): { uri: string; start: number } | undefined => {
     if (!visit || !canPlay) return undefined;
@@ -39,7 +41,7 @@ export function useSegmentPlayer(visit?: Visit) {
       return;
     }
     try {
-      player.replace({ uri: a.uri });
+      player.replace({ uri: mediaUri(visit, a.uri) || a.uri });
       await player.seekTo(a.start);
       player.play();
       setPlayingId(sg.id);

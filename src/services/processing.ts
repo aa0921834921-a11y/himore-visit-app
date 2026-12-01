@@ -6,9 +6,11 @@ import { sleep } from '../lib/util';
 import { checkServer, serverConfig } from './ai/remote';
 import { setModelHealth, taskInfo, visitTasks } from './ai/models';
 import type { AiTask } from '../types';
+import { isActive as syncActive, syncSoon, uploadVisitFiles } from './sync';
 
 // 處理流程:上傳 → 轉文字 → 整理重點 → 題庫比對。依實際狀態更新,業務可離開頁面,完成後跳出提示。
-// POC 沒有伺服器,「上傳」只在有網路時標記完成;沒網路就先存在手機,恢復連線後自動補傳。
+// 「上傳」:有中央資料伺服器時,把錄音、照片、檔案傳到伺服器(其他裝置與管理者才看得到);
+// 沒有伺服器時只在有網路時標記完成。沒網路就先存在手機,恢復連線後自動補傳。
 
 const running = new Set<string>();
 
@@ -23,7 +25,15 @@ export async function runPipeline(visitId: string): Promise<void> {
     if (v.upload !== 'done') {
       patchVisit(visitId, { stage: 1, upload: canUpload() ? 'uploading' : 'pending' });
       if (!canUpload()) return; // 等待恢復連線,由 resumeAll 重新啟動
-      await sleep(900);
+      if (syncActive()) {
+        try {
+          await uploadVisitFiles(visitId, (m) => patchVisit(visitId, { stageNote: m }));
+        } catch {
+          // 上傳中斷:先繼續整理(原始檔還在手機裡),之後同步時會自動補傳
+        }
+        patchVisit(visitId, { stageNote: undefined });
+        syncSoon(200);
+      } else await sleep(900);
       patchVisit(visitId, { upload: 'done' });
     }
 

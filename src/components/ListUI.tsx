@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image, ImageSourcePropType, Platform, Pressable, StyleProp, StyleSheet, TextInput, View, ViewStyle } from 'react-native';
-import { HOME, HOME_UI, LIST, RUI } from '../assets';
+import { HOME, HOME_UI, LIST, RUI, SCHED } from '../assets';
 import { C, SP, T } from '../theme';
 import { Txt } from './ui';
 import { Capsule3, GlassFrame } from './GlassFrame';
@@ -91,11 +91,12 @@ export function GlassSegment<V extends string>({
   );
 }
 
-type ChipTone = 'orange' | 'teal' | 'red';
+type ChipTone = 'orange' | 'teal' | 'red' | 'yellow';
 const CHIP: Record<ChipTone, { l: ImageSourcePropType; m: ImageSourcePropType; r: ImageSourcePropType; color: string }> = {
   orange: { l: LIST.chipOL, m: LIST.chipOM, r: LIST.chipOR, color: '#FFC062' },
   teal: { l: LIST.chipTL, m: LIST.chipTM, r: LIST.chipTR, color: '#5FF0E4' },
   red: { l: LIST.chipRL, m: LIST.chipRM, r: LIST.chipRR, color: '#FFFFFF' },
+  yellow: { l: SCHED.chipYL, m: SCHED.chipYM, r: SCHED.chipYR, color: '#FFD84D' },
 };
 
 /** 發光標籤:橘(複訪)、青(初次)、紅(避免事項) */
@@ -195,6 +196,8 @@ const FIELD_H = 56; // 膠囊框高度(含外光暈)
 const FIELD_CAP = FIELD_H * (104 / 168);
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', marginTop: SP.md, marginBottom: SP.md },
+  selGlow: { position: 'absolute', right: 2, bottom: 0, width: 150, height: FIELD_H * 0.9, opacity: 0.9 },
+  selDown: { width: 16, height: 16, transform: [{ rotate: '90deg' }], marginLeft: 4 },
   field: { height: FIELD_H, flexDirection: 'row', alignItems: 'center', gap: SP.sm, paddingHorizontal: 22, marginHorizontal: -4 },
   // 網頁版點進輸入框時不要出現瀏覽器預設的方框
   input: { flex: 1, minWidth: 0, width: 10, color: C.text, fontSize: T.body, paddingVertical: 0, height: 40, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
@@ -286,6 +289,45 @@ export function ChoiceRow({ title, sub, icon, on, onPress }: { title: string; su
 }
 
 /** 玻璃膠囊輸入框:左邊圖示+分隔線,可選擇顯示/隱藏密碼 */
+/** 下拉選擇框(GPT 設計稿):發光膠囊+左圖示+分隔線+文字+往下箭頭,右下角橘光;選了之後可按 ✕ 清除 */
+export function GlassSelect({
+  icon,
+  value,
+  placeholder,
+  onPress,
+  onClear,
+  disabled,
+  glow = true,
+}: {
+  icon: ImageSourcePropType;
+  value?: string;
+  placeholder: string;
+  onPress: () => void;
+  onClear?: () => void;
+  disabled?: boolean;
+  glow?: boolean;
+}) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={value || placeholder} style={({ pressed }) => [styles.field, { paddingRight: 18, opacity: pressed ? 0.85 : 1 }]}>
+      <Capsule l={LIST.fieldL} m={LIST.fieldM} r={LIST.fieldR} cap={FIELD_CAP} />
+      {glow ? <Image source={LIST.glowBR} style={styles.selGlow} resizeMode="stretch" pointerEvents="none" /> : null}
+      <Image source={icon} style={{ width: 24, height: 24, tintColor: '#EEF3F5' }} />
+      <View style={styles.inSep} />
+      <Txt size={T.body} weight="800" color={value ? C.text : '#C9D8DC'} numberOfLines={1} style={{ flex: 1 }}>
+        {value || placeholder}
+      </Txt>
+      {value && onClear && !disabled ? (
+        <Pressable onPress={onClear} hitSlop={10} accessibilityRole="button" accessibilityLabel="清除">
+          <Txt size={18} weight="800" color={C.text2}>
+            ✕
+          </Txt>
+        </Pressable>
+      ) : null}
+      {!disabled ? <Image source={HOME_UI.chevron} style={styles.selDown} /> : null}
+    </Pressable>
+  );
+}
+
 export function GlassInput({
   icon,
   value,

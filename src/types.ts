@@ -121,7 +121,12 @@ export interface Schedule {
   purpose?: string; // 拜訪目的
   note?: string;
   visitId?: string; // 已開始記錄時連結的拜訪紀錄
-  createdBy: string;
+  endTime?: string; // HH:mm 結束時間(業務自己排行程時填)
+  status?: 'scheduled' | 'cancelled'; // 沒有值 = 已排定;已完成由連結的拜訪紀錄判斷
+  cancelReason?: string;
+  cancelledAt?: string;
+  cancelledBy?: string;
+  createdBy: string; // 建立者;和 salesId 不同 = 主管安排
   createdAt: string;
 }
 
@@ -194,6 +199,8 @@ export interface RawContent {
   segments?: Segment[]; // 轉文字後的逐字稿
   supplements?: Supplement[]; // 後補口述/文字(可與錄音等主要方式並存)
   attachments?: Attachment[]; // 照片與檔案
+  /** 已上傳到中央資料伺服器的原始檔:本機位置 → 伺服器檔案編號('!' = 這台裝置已讀不到,無法上傳) */
+  remoteFiles?: Record<string, string>;
 }
 
 export type AnswerStatus = 'answered' | 'partial' | 'uncovered' | 'not_provided' | 'na';

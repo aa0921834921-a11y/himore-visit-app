@@ -49,6 +49,36 @@ const split = (x: string) =>
     .map((y) => y.trim())
     .filter(Boolean);
 
+/** 依正式選項切分:選項名稱本身含「、」(如「R-自行車、機車零件」「螺桿、料管製造商」),切開後再接回來 */
+const splitKnown = (x: string, known: string[]) => {
+  const parts = x
+    .split(/[、,,;;|]/)
+    .map((y) => y.trim())
+    .filter(Boolean);
+  const out: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    let hit = '';
+    let used = 1;
+    // 盡量接最長的組合
+    for (let j = parts.length; j > i; j--) {
+      const cand = parts.slice(i, j).join('、');
+      if (known.includes(cand)) {
+        hit = cand;
+        used = j - i;
+        break;
+      }
+    }
+    // 只填代碼(如「C」「C-汽車」)也對得上
+    if (!hit) {
+      const code = /^([A-Z])(?:[-－].*)?$/i.exec(parts[i]);
+      if (code) hit = known.find((k) => k.startsWith(code[1].toUpperCase() + '-')) || '';
+    }
+    out.push(hit || parts[i]);
+    i += used - 1;
+  }
+  return Array.from(new Set(out));
+};
+
 // B1 客戶管理:公司基本資料、分類與歸屬、工廠資訊、自動化程度、聯絡人;拍名片建立;匯入/匯出 CSV
 export default function AdminCustomers() {
   const s = useAppState();
@@ -133,8 +163,8 @@ export default function AdminCustomers() {
           addr: { city: g(row, ix.city) || undefined, district: g(row, ix.district) || undefined, street: g(row, ix.street) || undefined },
           website: g(row, ix.website),
           category: g(row, ix.category),
-          customerTypes: split(g(row, ix.types)),
-          industries: split(g(row, ix.industries)),
+          customerTypes: splitKnown(g(row, ix.types), optionsOf(s, 'customerTypes')),
+          industries: splitKnown(g(row, ix.industries), optionsOf(s, 'industries')),
           products: split(g(row, ix.products)),
           owner: g(row, ix.owner),
           contact: g(row, ix.contact)
@@ -195,9 +225,9 @@ export default function AdminCustomers() {
           '工業一路 1 號',
           'https://example.com',
           '潛在客戶',
-          '直接客戶',
-          '塑膠射出成型、家電零件',
-          '家電零件',
+          '終端用戶-射出成型廠',
+          'O-家電、家庭用品;C-汽車零配件',
+          '家電零件、汽車零件',
           '王大明',
           '陳志明',
           '採購經理',

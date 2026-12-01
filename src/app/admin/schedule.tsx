@@ -87,9 +87,9 @@ export default function AdminSchedule() {
             onRowPress={(r) => openForm(r)}
             minWidth={760}
             cols={[
-              { key: 'd', title: '日期', width: 150, render: (r) => `${fmtDate(r.date)}(${weekday(r.date)})${r.time}` },
+              { key: 'd', title: '日期', width: 150, render: (r) => `${fmtDate(r.date)}(${weekday(r.date)})${r.time}${r.endTime ? `–${r.endTime}` : ''}` },
               { key: 'u', title: '業務', width: 90, render: (r) => userById(s, r.salesId)?.name || '—' },
-              { key: 'c', title: '客戶', render: (r) => customerById(s, r.customerId)?.name || '—' },
+              { key: 'c', title: '客戶', render: (r) => `${customerById(s, r.customerId)?.name || '—'}${r.status === 'cancelled' ? `(已取消:${r.cancelReason || ''})` : ''}${r.createdBy === r.salesId ? '・業務自排' : ''}` },
               { key: 't', title: '拜訪類型', width: 90, render: (r) => <Chip label={r.visitType} tone={r.visitType === '初次' ? 'teal' : 'orange'} /> },
               { key: 'q', title: '題組', render: (r) => setById(s, r.questionSetId)?.name || '—' },
               { key: 'n', title: '目的/備註', render: (r) => [r.purpose, r.note].filter(Boolean).join('|') || '—' },
@@ -140,7 +140,7 @@ export default function AdminSchedule() {
                       <Txt size={T.tiny + 1} weight="700" color={x.visitType === '初次' ? C.teal : C.orange}>
                         {x.time} {userById(s, x.salesId)?.name}
                       </Txt>
-                      <Txt size={T.tiny + 1} numberOfLines={1}>
+                      <Txt size={T.tiny + 1} numberOfLines={1} style={x.status === 'cancelled' ? { textDecorationLine: 'line-through', color: '#FF8A86' } : undefined}>
                         {customerById(s, x.customerId)?.name.replace(/(股份)?有限公司$/, '')}
                       </Txt>
                     </Pressable>
@@ -162,7 +162,7 @@ export default function AdminSchedule() {
             disabled={!valid}
             onPress={() => {
               const t = f.time.padStart(5, '0');
-              upsertSchedule({ id: open && open !== 'new' ? open.id : undefined, date: f.date, time: t, salesId: f.salesId, customerId: f.customerId, visitType: f.visitType, questionSetId: f.questionSetId, purpose: f.purpose.trim() || undefined, note: f.note.trim() || undefined, visitId: open && open !== 'new' ? open.visitId : undefined });
+              upsertSchedule({ ...(open && open !== 'new' ? { endTime: open.endTime, status: open.status } : {}), id: open && open !== 'new' ? open.id : undefined, date: f.date, time: t, salesId: f.salesId, customerId: f.customerId, visitType: f.visitType, questionSetId: f.questionSetId, purpose: f.purpose.trim() || undefined, note: f.note.trim() || undefined, visitId: open && open !== 'new' ? open.visitId : undefined });
               setOpen(null);
             }}
           />

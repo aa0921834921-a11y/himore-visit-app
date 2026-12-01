@@ -150,7 +150,7 @@ export default function VisitDetail() {
                 </Txt>
               ))}
               {v.raw.attachments?.length ? (
-                <AttachmentList items={v.raw.attachments} />
+                <AttachmentList items={v.raw.attachments} visit={v} />
               ) : null}
             </>
           ) : null}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Screen } from '../components/Screen';
@@ -8,7 +8,11 @@ import { BigOrangeButton, GlassInput } from '../components/ListUI';
 import { LIST, LOGIN, RUI } from '../assets';
 import { C, SP, T } from '../theme';
 import { login } from '../store/actions';
-import { useAppState } from '../store/store';
+import { getState, useAppState } from '../store/store';
+import { dataServerKnown, detectDataServer, serverLogin } from '../services/sync';
+import { Sheet } from '../components/Sheet';
+import { AiServerForm } from '../components/AiServerForm';
+import type { User } from '../types';
 
 // S01 登入(文案 T-S01-02~T-S01-14)。版面依 GPT 設計稿:官方標誌+發光底座、玻璃登入卡片
 export default function LoginScreen() {
@@ -16,16 +20,46 @@ export default function LoginScreen() {
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
+  const [netOpen, setNetOpen] = useState(false);
+  // 有中央資料伺服器(AI 伺服器 v0.3.0 起)就由伺服器驗證帳號,登入後同步資料;沒有就用這台裝置的資料
+  const [server, setServer] = useState<boolean | null>(dataServerKnown());
+  const serverUrl = s.settings.aiServer?.url;
+  useEffect(() => {
+    let alive = true;
+    detectDataServer().then((v) => alive && setServer(v));
+    return () => {
+      alive = false;
+    };
+  }, [serverUrl]);
 
-  const submit = () => {
+  const go = (u: User) => {
+    setError('');
+    if (u.role === 'admin') router.replace('/admin');
+    else router.replace(getState().onboarded ? '/home' : '/onboarding');
+  };
+
+  const submit = async () => {
+    if (busy) return;
+    if (server) {
+      setBusy('登入中…');
+      const t = setTimeout(() => setBusy('下載資料中…'), 1500);
+      const r = await serverLogin(account, password);
+      clearTimeout(t);
+      setBusy('');
+      if (!r.ok) {
+        setError(r.error === '帳號或密碼錯誤' ? '帳號或密碼錯誤,請再試一次' : r.offline ? `${r.error}。這台裝置第一次登入需要連上伺服器。` : r.error);
+        return;
+      }
+      go(r.user);
+      return;
+    }
     const r = login(account, password);
     if (!r.ok) {
       setError('帳號或密碼錯誤,請再試一次');
       return;
     }
-    setError('');
-    if (r.user.role === 'admin') router.replace('/admin');
-    else router.replace(s.onboarded ? '/home' : '/onboarding');
+    go(r.user);
   };
 
   return (
@@ -59,7 +93,12 @@ export default function LoginScreen() {
           </Txt>
         ) : null}
         <View style={{ height: SP.lg }} />
-        <BigOrangeButton title="登入" icon={LOGIN.login} onPress={submit} disabled={!account || !password} />
+        <BigOrangeButton title={busy || '登入'} icon={LOGIN.login} onPress={submit} disabled={!account || !password || !!busy} />
+        {server ? (
+          <Txt size={T.tiny} color={C.teal} center style={{ marginTop: 8 }}>
+            ● 已連線中央資料伺服器,任何裝置登入都會同步同一份資料
+          </Txt>
+        ) : null}
         <Pressable onPress={() => router.push('/onboarding')} style={styles.first} accessibilityRole="link">
           <Image source={LOGIN.gear} style={{ width: 22, height: 22 }} />
           <Txt color={C.teal} weight="800">
@@ -69,7 +108,15 @@ export default function LoginScreen() {
             ›
           </Txt>
         </Pressable>
+        <Pressable onPress={() => setNetOpen(true)} style={{ alignItems: 'center', paddingTop: 10 }} accessibilityRole="button">
+          <Txt size={T.small} color={C.text2}>
+            伺服器連線設定
+          </Txt>
+        </Pressable>
       </GlassFrame>
+      <Sheet visible={netOpen} onClose={() => setNetOpen(false)} title="伺服器連線設定">
+        <AiServerForm onSaved={() => setNetOpen(false)} />
+      </Sheet>
 
       {s.settings.demoMode ? (
         <GlassFrame kind="row" padding={12} style={{ marginTop: SP.lg }}>

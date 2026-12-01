@@ -17,6 +17,7 @@ import { resumeAll } from '../../services/processing';
 import { ai } from '../../services/ai';
 import { Sheet } from '../../components/Sheet';
 import { AiServerForm } from '../../components/AiServerForm';
+import { changeServerPassword, syncNow, useSyncStatus } from '../../services/sync';
 
 // S18 我的與設定(文案 T-S18-01~T-S18-11)
 export default function Me() {
@@ -25,6 +26,7 @@ export default function Me() {
   const me = currentUser(s);
   const visitCount = s.visits.length;
   const [aiOpen, setAiOpen] = useState(false);
+  const sync = useSyncStatus();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const usage = useMemo(() => audioUsageBytes(), [visitCount]);
   if (!me) return null;
@@ -51,6 +53,14 @@ export default function Me() {
     if (pw.length < 4) {
       alertDialog('密碼太短', '請至少輸入 4 碼。');
       return;
+    }
+    if (sync.active) {
+      try {
+        await changeServerPassword(pw);
+      } catch (e) {
+        alertDialog('變更失敗', e instanceof Error ? e.message : '請確認網路連線');
+        return;
+      }
     }
     upsertUser({ ...me, password: pw });
     showToast('密碼已更新', 'success');
@@ -111,6 +121,20 @@ export default function Me() {
           ) : undefined
         }
       />
+      {sync.active ? (
+        <MeRow
+          icon={sync.error ? RUI.upload : ME.cloudCheck}
+          title={sync.syncing ? '中央資料伺服器:同步中…' : sync.pending ? `中央資料伺服器:${sync.pending} 筆待同步` : '中央資料伺服器:已同步'}
+          sub={
+            sync.error
+              ? `${sync.error},稍後會自動重試`
+              : sync.lastSyncAt
+                ? `最後同步 ${new Date(sync.lastSyncAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}・換手機登入同帳號也看得到`
+                : '換手機登入同帳號也看得到'
+          }
+          right={<Button title="立即同步" small full={false} variant="secondary" disabled={!online || sync.syncing} onPress={() => syncNow()} />}
+        />
+      ) : null}
       <MeRow icon={ME.folder} title={`儲存空間:已使用 ${fmtBytes(usage)}`} sub={`錄音保存 ${s.settings.retentionDays} 天後自動刪除`} />
       <MeRow icon={ME.ai} title="AI 伺服器" sub={ai.isMock ? '目前使用模擬 AI(示範用)' : ai.name} onPress={() => setAiOpen(true)} />
       <Sheet visible={aiOpen} onClose={() => setAiOpen(false)} title="AI 伺服器設定">

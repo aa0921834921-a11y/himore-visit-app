@@ -1,3 +1,4 @@
+import { serverLogout } from '../services/sync';
 import type {
   AppState,
   AuditType,
@@ -41,6 +42,7 @@ export function login(account: string, password: string): { ok: true; user: User
 }
 
 export function logout() {
+  serverLogout(); // 有中央資料伺服器時:先把沒上傳的資料傳完,再清除登入憑證
   setState((s) => ({ ...s, sessionUserId: undefined }));
 }
 
@@ -463,6 +465,34 @@ export function upsertSchedule(x: Omit<Schedule, 'id' | 'createdAt' | 'createdBy
     }
     const ns: Schedule = { ...x, id: uid('s'), createdAt: nowIso(), createdBy: s.sessionUserId || '' };
     return { ...s, schedules: [...s.schedules, ns] };
+  });
+}
+
+/** 取消行程(保留紀錄,主管在後台看得到取消原因) */
+export function cancelSchedule(id: string, reason: string) {
+  setState((s) => ({
+    ...s,
+    schedules: s.schedules.map((x) => (x.id === id ? { ...x, status: 'cancelled', cancelReason: reason, cancelledAt: nowIso(), cancelledBy: s.sessionUserId } : x)),
+  }));
+}
+
+/**
+ * 業務拖拉調整當天的拜訪順序:時段不動,客戶依新順序填進去。
+ * 例:09:30 宏昇、14:00 瑞峰 → 把瑞峰拉到第一個 → 09:30 瑞峰、14:00 宏昇(各自保留原本的拜訪長度)
+ */
+export function reorderSchedules(orderedIds: string[]) {
+  setState((s) => {
+    const items = orderedIds.map((id) => s.schedules.find((x) => x.id === id)).filter(Boolean) as Schedule[];
+    const slots = [...items].sort((a, b) => a.time.localeCompare(b.time)).map((x) => x.time);
+    const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+    const fmt = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const next = new Map<string, Schedule>();
+    items.forEach((x, i) => {
+      const len = x.endTime ? toMin(x.endTime) - toMin(x.time) : 0;
+      const start = slots[i];
+      next.set(x.id, { ...x, time: start, endTime: x.endTime ? fmt(toMin(start) + Math.max(len, 0)) : undefined });
+    });
+    return { ...s, schedules: s.schedules.map((x) => next.get(x.id) || x) };
   });
 }
 

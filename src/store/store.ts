@@ -4,7 +4,7 @@ import type { AppState } from '../types';
 import { buildSeed, DEFAULT_SETTINGS } from './seed';
 
 // 本機資料庫:整份狀態存在手機本機(AsyncStorage;網頁版為瀏覽器儲存)。
-// POC 沒有伺服器,所以不同手機之間的資料不會互通;正式版改接後端時,只需替換這一層。
+// 有中央資料伺服器時,services/sync.ts 會在背景把改過的資料上傳、把別人改的下載(見 onCommit)。
 
 const KEY = 'himore-visit-poc/v1';
 
@@ -17,11 +17,27 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
+let saveErrorHandler: (() => void) | null = null;
+/** 存檔失敗時通知(網頁版瀏覽器儲存空間滿了):同步層會在下次重新完整下載 */
+export function onSaveError(fn: () => void) {
+  saveErrorHandler = fn;
+}
+
 function scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
+    AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => saveErrorHandler?.());
   }, 250);
+}
+
+/** 每次資料改變時通知(同步層用來找出哪些資料要上傳) */
+type CommitListener = (prev: AppState, next: AppState) => void;
+const commitListeners = new Set<CommitListener>();
+export function onCommit(fn: CommitListener) {
+  commitListeners.add(fn);
+  return () => {
+    commitListeners.delete(fn);
+  };
 }
 
 /**
@@ -133,7 +149,16 @@ export function getState(): AppState {
 }
 
 export function setState(updater: (s: AppState) => AppState) {
+  const prev = state;
   state = updater(state);
+  if (state !== prev) commitListeners.forEach((l) => l(prev, state));
+  scheduleSave();
+  emit();
+}
+
+/** 直接換掉整份資料(同步層第一次登入時用),不觸發上傳 */
+export function replaceState(next: AppState) {
+  state = next;
   scheduleSave();
   emit();
 }

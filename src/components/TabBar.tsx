@@ -53,7 +53,8 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
   const [width, setWidth] = useState(0);
   // 按下的瞬間就先切換橘色選取(不等新頁面載入完);導覽完成後以實際所在分頁為準
   const [target, setTarget] = useState<{ name: string; from: number } | null>(null);
-  const current = target && target.from === state.index ? target.name : state.routes[state.index]?.name;
+  const raw = target && target.from === state.index ? target.name : state.routes[state.index]?.name;
+  const current = raw === 'schedule' ? 'home' : raw; // 「我的行程」從首頁進入,導覽列維持首頁選中
   const go = (name: string, fn: () => void) => {
     setTarget({ name, from: state.index });
     fn();

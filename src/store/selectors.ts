@@ -26,7 +26,20 @@ export function customerVisitType(s: AppState, customerId?: string): VisitType {
 
 export function todaySchedules(s: AppState, userId: string): Schedule[] {
   const t = ymd();
-  return s.schedules.filter((x) => x.date === t && x.salesId === userId).sort((a, b) => a.time.localeCompare(b.time));
+  return s.schedules.filter((x) => x.date === t && x.salesId === userId && x.status !== 'cancelled').sort((a, b) => a.time.localeCompare(b.time));
+}
+
+/** 行程狀態:已完成(連結的拜訪紀錄已入庫或待確認)/已取消/已排定 */
+export function scheduleStatus(s: AppState, x: Schedule): 'done' | 'cancelled' | 'scheduled' {
+  if (x.status === 'cancelled') return 'cancelled';
+  const v = x.visitId ? s.visits.find((y) => y.id === x.visitId) : undefined;
+  if (v && (v.status === 'confirmed' || v.status === 'pending_confirm')) return 'done';
+  return 'scheduled';
+}
+
+/** 主管安排的行程(建立者不是業務本人) */
+export function isManagerArranged(x: Schedule): boolean {
+  return !!x.createdBy && x.createdBy !== x.salesId;
 }
 
 export function pendingConfirmVisits(s: AppState, userId: string): Visit[] {

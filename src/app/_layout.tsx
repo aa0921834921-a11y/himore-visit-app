@@ -1,20 +1,25 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
-import { preloadUiImages } from '../lib/preload';
-import { Stack, router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import * as SplashScreen from 'expo-splash-screen';
-import * as Network from 'expo-network';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { hydrate, isOnline, setNetwork, useHydrated } from '../store/store';
-import { applyWebOpenRule, isFreshOpen, takeFreshDeepOpen } from '../store/lastRoute';
-import { IntroSplash } from '../components/IntroSplash';
-import { resumeAll } from '../services/processing';
-import { cleanupExpiredAudio } from '../services/files';
-import { DialogHost } from '../components/Dialog';
-import { ToastHost } from '../components/ToastHost';
-import { PageLoader } from '../components/Loader';
-import { C } from '../theme';
+import React, { useCallback, useEffect, useState } from "react";
+import { Platform, View } from "react-native";
+import { preloadUiImages } from "../lib/preload";
+import { Stack, router } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import * as SplashScreen from "expo-splash-screen";
+import * as Network from "expo-network";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { hydrate, isOnline, setNetwork, useHydrated } from "../store/store";
+import {
+  applyWebOpenRule,
+  isFreshOpen,
+  takeFreshDeepOpen,
+} from "../store/lastRoute";
+import { IntroSplash } from "../components/IntroSplash";
+import { resumeAll } from "../services/processing";
+import { initSync, loadSyncMeta, syncSoon } from "../services/sync";
+import { cleanupExpiredAudio } from "../services/files";
+import { DialogHost } from "../components/Dialog";
+import { ToastHost } from "../components/ToastHost";
+import { PageLoader } from "../components/Loader";
+import { C } from "../theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -22,53 +27,71 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 applyWebOpenRule();
 
 // 網頁版:把整頁底色設成深色,切換頁面載入時才不會閃白
-if (Platform.OS === 'web' && typeof document !== 'undefined') {
+if (Platform.OS === "web" && typeof document !== "undefined") {
   document.documentElement.style.backgroundColor = C.bg;
   document.body.style.backgroundColor = C.bg;
-  const meta = document.createElement('meta');
-  meta.name = 'theme-color';
+  const meta = document.createElement("meta");
+  meta.name = "theme-color";
   meta.content = C.bg;
   document.head.appendChild(meta);
   // 加到 iPhone／Android 主畫面時使用的 App 圖示(檔案在 public/)
-  const seg = window.location.pathname.split('/').filter(Boolean)[0] || '';
-  const base = seg && !['home', 'customers', 'me', 'customer', 'visit', 'record', 'admin', 'login', 'onboarding', 'pending'].includes(seg) ? `/${seg}` : '';
+  const seg = window.location.pathname.split("/").filter(Boolean)[0] || "";
+  const base =
+    seg &&
+    ![
+      "home",
+      "customers",
+      "me",
+      "customer",
+      "visit",
+      "record",
+      "admin",
+      "login",
+      "onboarding",
+      "pending",
+    ].includes(seg)
+      ? `/${seg}`
+      : "";
   for (const [rel, href, sizes] of [
-    ['apple-touch-icon', '/apple-touch-icon.png', '180x180'],
-    ['icon', '/icon-192.png', '192x192'],
+    ["apple-touch-icon", "/apple-touch-icon.png", "180x180"],
+    ["icon", "/icon-192.png", "192x192"],
   ]) {
-    const l = document.createElement('link');
+    const l = document.createElement("link");
     l.rel = rel;
     l.href = base + href;
-    l.setAttribute('sizes', sizes);
+    l.setAttribute("sizes", sizes);
     document.head.appendChild(l);
   }
   // 從主畫面圖示打開時用全螢幕(像 App 一樣),不會出現瀏覽器的網址列和下方工具列
-  const man = document.createElement('link');
-  man.rel = 'manifest';
-  man.href = base + '/manifest.webmanifest';
+  const man = document.createElement("link");
+  man.rel = "manifest";
+  man.href = base + "/manifest.webmanifest";
   document.head.appendChild(man);
   for (const [name, content] of [
-    ['apple-mobile-web-app-title', '哈鏌業務情報'],
-    ['apple-mobile-web-app-capable', 'yes'],
-    ['mobile-web-app-capable', 'yes'],
-    ['apple-mobile-web-app-status-bar-style', 'black'],
+    ["apple-mobile-web-app-title", "哈鏌業務情報"],
+    ["apple-mobile-web-app-capable", "yes"],
+    ["mobile-web-app-capable", "yes"],
+    ["apple-mobile-web-app-status-bar-style", "black"],
   ]) {
-    const m = document.createElement('meta');
+    const m = document.createElement("meta");
     m.name = name;
     m.content = content;
     document.head.appendChild(m);
   }
   // iPhone Safari:點輸入框(或自動填入帳密)時,字小於 16px 會自動把整頁放大、畫面歪掉,
   // 要手動縮放才恢復。鎖定初始縮放比例 + 輸入框字體 16px 就不會再自動放大(使用者仍可兩指縮放)。
-  let vp = document.querySelector('meta[name="viewport"]') as HTMLMetaElement | null;
+  let vp = document.querySelector(
+    'meta[name="viewport"]',
+  ) as HTMLMetaElement | null;
   if (!vp) {
-    vp = document.createElement('meta');
-    vp.name = 'viewport';
+    vp = document.createElement("meta");
+    vp.name = "viewport";
     document.head.appendChild(vp);
   }
-  vp.content = 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover';
+  vp.content =
+    "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover";
   // 瀏覽器自動填入帳密時會把輸入框塗成淺藍色方塊,改成跟輸入框一樣的深色
-  const css = document.createElement('style');
+  const css = document.createElement("style");
   css.textContent = `
     input, textarea { font-size: 16px !important; }
     input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus, input:-webkit-autofill:active,
@@ -88,9 +111,16 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 function applyNetwork(st: Network.NetworkState) {
   const wasOnline = isOnline();
   const online = st.isConnected !== false && st.isInternetReachable !== false;
-  const wifi = st.type === Network.NetworkStateType.WIFI || st.type === Network.NetworkStateType.ETHERNET || st.type === Network.NetworkStateType.UNKNOWN || st.type === undefined;
+  const wifi =
+    st.type === Network.NetworkStateType.WIFI ||
+    st.type === Network.NetworkStateType.ETHERNET ||
+    st.type === Network.NetworkStateType.UNKNOWN ||
+    st.type === undefined;
   setNetwork(online, wifi);
-  if (online && !wasOnline) resumeAll(); // 恢復連線:自動補傳
+  if (online && !wasOnline) {
+    resumeAll(); // 恢復連線:自動補傳
+    syncSoon(500);
+  }
 }
 
 export default function RootLayout() {
@@ -101,11 +131,14 @@ export default function RootLayout() {
 
   useEffect(() => {
     preloadUiImages(); // 開場動畫播放時先把所有介面圖片載入好
-    hydrate().then(() => {
-      cleanupExpiredAudio();
-      resumeAll();
-      SplashScreen.hideAsync().catch(() => {});
-    });
+    loadSyncMeta()
+      .then(hydrate)
+      .then(async () => {
+        await initSync(); // 中央資料伺服器:載入登入狀態、開始背景同步
+        cleanupExpiredAudio();
+        resumeAll();
+        SplashScreen.hideAsync().catch(() => {});
+      });
   }, []);
 
   useEffect(() => {
@@ -118,7 +151,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     // 網頁新開啟卻停在內頁(瀏覽器還原分頁、書籤存了內頁網址):導回入口頁,由入口頁依身分進首頁
-    if (ready && takeFreshDeepOpen()) setTimeout(() => router.replace('/'), 0);
+    if (ready && takeFreshDeepOpen()) setTimeout(() => router.replace("/"), 0);
   }, [ready]);
 
   return (
@@ -126,12 +159,20 @@ export default function RootLayout() {
       <StatusBar style="light" />
       {ready ? (
         <>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'slide_from_right' }} />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: C.bg },
+              animation: "slide_from_right",
+            }}
+          />
           <DialogHost />
           <ToastHost />
         </>
       ) : (
-        <View style={{ flex: 1, backgroundColor: C.bg }}>{intro ? null : <PageLoader text="載入資料中…" />}</View>
+        <View style={{ flex: 1, backgroundColor: C.bg }}>
+          {intro ? null : <PageLoader text="載入資料中…" />}
+        </View>
       )}
       {/* 開場動畫蓋在最上層,資料在底下同時載入;放在固定位置,載入完成時動畫不會重播 */}
       {intro ? <IntroSplash onDone={endIntro} /> : null}

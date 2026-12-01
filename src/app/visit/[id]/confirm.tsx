@@ -338,7 +338,7 @@ export default function Confirm() {
           ))}
           {v.raw.attachments?.length ? (
             <View style={{ marginTop: SP.sm }}>
-              <AttachmentList items={v.raw.attachments} />
+              <AttachmentList items={v.raw.attachments} visit={v} />
             </View>
           ) : null}
           {!v.raw.supplements?.length && !v.raw.attachments?.length ? (

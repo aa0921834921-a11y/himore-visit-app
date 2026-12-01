@@ -22,6 +22,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="record" options={{ title: '記錄' }} />
       <Tabs.Screen name="pending" options={{ title: '待確認' }} />
       <Tabs.Screen name="me" options={{ title: '我的' }} />
+      <Tabs.Screen name="schedule" options={{ title: '我的行程' }} />
     </Tabs>
     </TabSpace.Provider>
   );

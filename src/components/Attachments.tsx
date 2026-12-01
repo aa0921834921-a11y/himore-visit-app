@@ -3,12 +3,14 @@ import { Image, Linking, Platform, Pressable, StyleSheet, View } from 'react-nat
 import * as Sharing from 'expo-sharing';
 import { Icon, IconButton, Txt } from './ui';
 import { C, R, SP, T } from '../theme';
-import type { Attachment } from '../types';
+import type { Attachment, Visit } from '../types';
+import { mediaUri } from '../services/sync';
 import { fmtBytes } from '../services/files';
 
 export async function openAttachment(a: Attachment) {
   try {
-    if (Platform.OS === 'web') {
+    // 網頁版,或檔案在伺服器上(在別的裝置看):用瀏覽器開啟/下載
+    if (Platform.OS === 'web' || /^https?:/.test(a.uri)) {
       await Linking.openURL(a.uri);
       return;
     }
@@ -19,7 +21,9 @@ export async function openAttachment(a: Attachment) {
 }
 
 /** 照片縮圖+檔案清單 */
-export function AttachmentList({ items, onRemove }: { items: Attachment[]; onRemove?: (id: string) => void }) {
+export function AttachmentList({ items: raw, onRemove, visit }: { items: Attachment[]; onRemove?: (id: string) => void; visit?: Visit }) {
+  // 有中央資料伺服器時:這台裝置沒有原始檔就改從伺服器讀取
+  const items = visit ? raw.map((a) => ({ ...a, uri: mediaUri(visit, a.uri) || a.uri })) : raw;
   const photos = items.filter((a) => a.kind === 'photo');
   const files = items.filter((a) => a.kind === 'file');
   if (!items.length) return null;

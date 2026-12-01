@@ -256,6 +256,19 @@ export const ADMIN = {
   activeR: require('../assets/ui/admin/active_r.png'),
 };
 
+/** 我的行程(GPT 設計稿):週曆日期格、時間軸圓點、黃色標籤、取消鍵、拖拉把手 */
+export const SCHED = {
+  day: require('../assets/ui/sched/day.png'),
+  dayOn: require('../assets/ui/sched/day_on.png'),
+  node: require('../assets/ui/sched/node.png'),
+  close: require('../assets/ui/sched/close.png'),
+  handle: require('../assets/ui/sched/handle.png'),
+  handleRatio: 96 / 73,
+  chipYL: require('../assets/ui/sched/chip_y_l.png'),
+  chipYM: require('../assets/ui/sched/chip_y_m.png'),
+  chipYR: require('../assets/ui/sched/chip_y_r.png'),
+};
+
 /** 記錄流程頁(GPT 設計稿):補充資料、錄音同意、錄音中、處理中 */
 export const FLOW = {
   icCheckCircle: require('../assets/ui/flow/ic_check_circle.png'),

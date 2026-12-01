@@ -72,11 +72,13 @@ export default function Home() {
               今日拜訪({schedules.length} 場)
             </Txt>
           </Row>
-          <GlassChip label="由管理者安排" />
+          <Pressable onPress={() => router.navigate('/schedule')} hitSlop={6} accessibilityRole="button" accessibilityLabel="我的行程">
+            {({ pressed }) => <GlassChip label="我的行程 ›" pressed={pressed} />}
+          </Pressable>
         </Row>
         {schedules.length === 0 ? (
           <Txt color={C.text2} style={{ paddingVertical: SP.md }}>
-            今天沒有安排拜訪。臨時拜訪可按下方新增。
+            今天沒有安排拜訪。可到「我的行程」安排,臨時拜訪按下方新增。
           </Txt>
         ) : (
           schedules.map((x, i) => {
@@ -193,9 +195,9 @@ export default function Home() {
 }
 
 /** 標籤:GPT 畫的膠囊框(左/中/右三段)+日曆圖示 */
-function GlassChip({ label }: { label: string }) {
+function GlassChip({ label, pressed }: { label: string; pressed?: boolean }) {
   return (
-    <View style={styles.chip}>
+    <View style={[styles.chip, pressed && { opacity: 0.75 }]}>
       <Capsule3 l={HOME_UI.chipL} m={HOME_UI.chipM} r={HOME_UI.chipR} cap={20} />
       <Image source={HOME_UI.calendar} style={{ width: 15, height: 15 }} />
       <Txt size={T.small} weight="700" color="#DDE7EA">

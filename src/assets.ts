@@ -256,6 +256,40 @@ export const ADMIN = {
   activeR: require('../assets/ui/admin/active_r.png'),
 };
 
+/** 後台行事曆(GPT 設計稿) */
+export const CAL = {
+  evT: require('../assets/ui/cal/ev_t.png'), // 行程卡外框:已完成
+  evY: require('../assets/ui/cal/ev_y.png'), // 已排定
+  evR: require('../assets/ui/cal/ev_r.png'), // 已取消
+  evSlice: 40,
+  sel: require('../assets/ui/cal/sel_o.png'), // 月曆選中框
+  selSlice: 50,
+  icClock: require('../assets/ui/cal/ic_clock_y.png'),
+  icX: require('../assets/ui/cal/ic_x_r.png'),
+  icCheck: require('../assets/ui/cal/ic_check_t.png'),
+  icCalT: require('../assets/ui/cal/ic_cal_t.png'),
+  icCalClock: require('../assets/ui/cal/ic_calclock_y.png'),
+  icCalO: require('../assets/ui/cal/ic_cal_o.png'),
+  icTarget: require('../assets/ui/cal/ic_target.png'),
+  icComment: require('../assets/ui/cal/ic_comment.png'),
+  icBuilding: require('../assets/ui/cal/ic_building.png'),
+  icUser: require('../assets/ui/cal/ic_user.png'),
+  icCalendar: require('../assets/ui/cal/ic_calendar.png'),
+  icSpark: require('../assets/ui/cal/ic_spark.png'),
+  icPencil: require('../assets/ui/cal/ic_pencil.png'),
+  icTrash: require('../assets/ui/cal/ic_trash.png'),
+  btnRL: require('../assets/ui/cal/btn_r_l.png'),
+  btnRM: require('../assets/ui/cal/btn_r_m.png'),
+  btnRR: require('../assets/ui/cal/btn_r_r.png'),
+  addL: require('../assets/ui/cal/add_l.png'),
+  addM: require('../assets/ui/cal/add_m.png'),
+  addR: require('../assets/ui/cal/add_r.png'),
+  addRatio: { l: 53 / 90, r: 40 / 90 },
+  now: require('../assets/ui/cal/now.png'),
+  nowRatio: 200 / 71,
+  stripe: require('../assets/ui/cal/stripe.png'),
+};
+
 /** 我的行程(GPT 設計稿):週曆日期格、時間軸圓點、黃色標籤、取消鍵、拖拉把手 */
 export const SCHED = {
   day: require('../assets/ui/sched/day.png'),

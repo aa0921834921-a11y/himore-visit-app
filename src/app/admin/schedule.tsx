@@ -1,235 +1,977 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { AdminTable, PageTitle, Pager, Panel } from '../../components/admin';
-import { Button, Chip, Field, IconButton, Row, SearchField, Segmented, Txt } from '../../components/ui';
+import { Image, ImageSourcePropType, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { PageTitle, useNarrow, useWide } from '../../components/admin';
+import { Button, ListRow, Row, Txt } from '../../components/ui';
+import { GlassFrame, Capsule3 } from '../../components/GlassFrame';
+import { GlassSegment, GlassSelect, GlowChip, OrangeChip } from '../../components/ListUI';
+import { NineImage } from '../../components/NineImage';
 import { Sheet } from '../../components/Sheet';
-import { CustomerPicker } from '../../components/Pickers';
+import { ScheduleSheet } from '../../components/ScheduleSheet';
 import { confirmDialog } from '../../components/Dialog';
-import { C, R, SP, T } from '../../theme';
+import { CAL, HOME_UI, LIST, RUI } from '../../assets';
+import { C, SP, T } from '../../theme';
 import { useAppState } from '../../store/store';
-import { customerById, customerVisitType, defaultFirstSet, salesUsers, setById, setsForCustomer, suggestedSetId, userById } from '../../store/selectors';
-import { deleteSchedule, upsertSchedule } from '../../store/actions';
-import { addDays, fmtDate, parseYmd, weekday, ymd } from '../../lib/util';
-import type { Schedule, VisitType } from '../../types';
+import { customerById, isManagerArranged, salesUsers, scheduleStatus, setById, userById } from '../../store/selectors';
+import { deleteSchedule } from '../../store/actions';
+import { addDays, parseYmd, ymd } from '../../lib/util';
+import type { AppState, Schedule } from '../../types';
 
-const PAGE = 12;
+type Mode = 'day' | 'week' | 'month';
+type St = 'done' | 'scheduled' | 'cancelled';
+const WK = ['一', '二', '三', '四', '五', '六', '日'];
+const WK0 = ['日', '一', '二', '三', '四', '五', '六'];
+const ST: Record<
+  St,
+  {
+    label: string;
+    frame: ImageSourcePropType;
+    icon: ImageSourcePropType;
+    color: string;
+    chip: 'teal' | 'yellow' | 'red';
+  }
+> = {
+  done: {
+    label: '已完成',
+    frame: CAL.evT,
+    icon: CAL.icCheck,
+    color: '#5FF0E4',
+    chip: 'teal',
+  },
+  scheduled: {
+    label: '已排定',
+    frame: CAL.evY,
+    icon: CAL.icClock,
+    color: '#FFD84D',
+    chip: 'yellow',
+  },
+  cancelled: {
+    label: '已取消',
+    frame: CAL.evR,
+    icon: CAL.icX,
+    color: '#FF8A86',
+    chip: 'red',
+  },
+};
+const ROW_H = 74;
+const NAME_W = 100;
 
-// B3 拜訪安排(T-B3-04~T-B3-15):管理者安排日期、業務、客戶、拜訪類型、題組與備註
-export default function AdminSchedule() {
+const mondayOf = (d: Date) => addDays(d, -((d.getDay() + 6) % 7));
+const toMin = (t: string) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t || '');
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+};
+const toHm = (n: number) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+const endMin = (x: Schedule) => (x.endTime ? Math.max(toMin(x.endTime), toMin(x.time) + 15) : toMin(x.time) + 60);
+const shortName = (n?: string) => (n || '—').replace(/(股份)?有限公司$/, '');
+const md = (d: string) => `${parseYmd(d).getMonth() + 1}/${parseYmd(d).getDate()}`;
+
+// 後台行事曆(GPT 設計稿):日/週/月檢視所有業務的行程與狀態;主管可在空檔直接安排拜訪(立即生效,不需業務接受)
+export default function AdminCalendar() {
   const s = useAppState();
-  const [view, setView] = useState<'list' | 'cal'>('list');
-  const [q, setQ] = useState('');
-  const [page, setPage] = useState(1);
-  const [open, setOpen] = useState<Schedule | 'new' | null>(null);
-  const [pickCustomer, setPickCustomer] = useState(false);
-  const [f, setF] = useState({ date: ymd(), time: '10:00', salesId: '', customerId: '', visitType: '初次' as VisitType, questionSetId: '', purpose: '', note: '' });
-  const [weekStart, setWeekStart] = useState(() => {
-    const d = new Date();
-    return addDays(d, -((d.getDay() + 6) % 7));
-  });
+  const wide = useWide();
+  const narrow = useNarrow();
+  const today = ymd();
+  const [mode, setMode] = useState<Mode>('week');
+  const [anchor, setAnchor] = useState(today);
+  const [salesFilter, setSalesFilter] = useState('');
+  const [pickSales, setPickSales] = useState(false);
+  const [selId, setSelId] = useState('');
+  const [selDay, setSelDay] = useState(today);
+  const [hover, setHover] = useState('');
+  const { width: winW } = useWindowDimensions();
+  // 週/日檢視依視窗寬度排滿(側邊欄 250、頁面內距、右側詳細面板 330),不夠才左右捲動
+  // 日檢視的時間軸需要寬度,右側詳細面板改放到下方
+  const sideRight = wide && mode !== 'day';
+  const innerW = sideRight ? winW - 250 - 56 - 346 - 44 : wide ? winW - 250 - 56 - 44 : winW - 32 - 58;
+  const colW = Math.max(88, Math.floor((innerW - NAME_W - 4) / 7));
+  const [sheet, setSheet] = useState<{
+    key: number;
+    editing?: Schedule;
+    date: string;
+    salesId?: string;
+    time?: string;
+  } | null>(null);
 
-  const list = useMemo(
-    () =>
-      [...s.schedules]
-        .filter((x) => {
-          if (!q) return true;
-          const c = customerById(s, x.customerId)?.name || '';
-          const u = userById(s, x.salesId)?.name || '';
-          return c.includes(q) || u.includes(q) || x.date.includes(q) || fmtDate(x.date).includes(q);
-        })
-        .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)),
-    [s, q],
-  );
-  const month = ymd().slice(0, 7);
-  const pages = Math.max(1, Math.ceil(list.length / PAGE));
+  const allSales = salesUsers(s).filter((u) => u.active);
+  const sales = salesFilter ? allSales.filter((u) => u.id === salesFilter) : allSales;
+  const a = parseYmd(anchor);
 
-  const openForm = (x: Schedule | 'new') => {
-    setOpen(x);
-    if (x === 'new') setF({ date: ymd(), time: '10:00', salesId: salesUsers(s)[0]?.id || '', customerId: '', visitType: '初次', questionSetId: defaultFirstSet(s)?.id || '', purpose: '', note: '' });
-    else setF({ date: x.date, time: x.time, salesId: x.salesId, customerId: x.customerId, visitType: x.visitType, questionSetId: x.questionSetId, purpose: x.purpose || '', note: x.note || '' });
+  // 目前檢視的日期範圍
+  const days = useMemo(() => {
+    if (mode === 'day') return [anchor];
+    if (mode === 'week') return Array.from({ length: 7 }, (_, i) => ymd(addDays(mondayOf(parseYmd(anchor)), i)));
+    const first = new Date(parseYmd(anchor).getFullYear(), parseYmd(anchor).getMonth(), 1);
+    const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    return Array.from({ length: last }, (_, i) => ymd(addDays(first, i)));
+  }, [mode, anchor]);
+
+  const inRange = useMemo(() => {
+    const set = new Set(days);
+    const ids = new Set(sales.map((u) => u.id));
+    return s.schedules.filter((x) => set.has(x.date) && ids.has(x.salesId)).sort((p, q) => (p.date + p.time).localeCompare(q.date + q.time));
+  }, [s.schedules, days, sales]);
+
+  const stats = useMemo(() => {
+    const c = { total: inRange.length, done: 0, scheduled: 0, cancelled: 0 };
+    inRange.forEach((x) => (c[scheduleStatus(s, x)] += 1));
+    return c;
+  }, [inRange, s]);
+
+  const sel = selId ? s.schedules.find((x) => x.id === selId) : undefined;
+
+  const shift = (n: number) => {
+    if (mode === 'day') setAnchor(ymd(addDays(a, n)));
+    else if (mode === 'week') setAnchor(ymd(addDays(a, n * 7)));
+    else setAnchor(ymd(new Date(a.getFullYear(), a.getMonth() + n, 1)));
+  };
+  const rangeLabel =
+    mode === 'day' ? `${anchor.replace(/-/g, '/')}(${WK0[a.getDay()]})` : mode === 'week' ? `${days[0].replace(/-/g, '/')} – ${md(days[6])}` : `${a.getFullYear()} 年 ${a.getMonth() + 1} 月`;
+
+  const openNew = (date: string, salesId?: string, time?: string) =>
+    setSheet({
+      key: 1,
+      date,
+      salesId: salesId || salesFilter || undefined,
+      time,
+    });
+  const openEdit = (x: Schedule) => setSheet({ key: 1, editing: x, date: x.date });
+  const pickEvent = (x: Schedule) => {
+    setSelId(x.id);
+    if (mode === 'month') setSelDay(x.date);
   };
 
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(f.date) && /^\d{1,2}:\d{2}$/.test(f.time) && f.salesId && f.customerId && f.questionSetId;
-
-  const days = Array.from({ length: 7 }, (_, i) => ymd(addDays(weekStart, i)));
-
-  return (
-    <View>
-      <PageTitle title="拜訪安排" right={<Button title="+安排拜訪" small full={false} onPress={() => openForm('new')} />} />
-      <Row style={{ marginBottom: SP.md, flexWrap: 'wrap' }} gap={SP.md}>
-        <Segmented
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'list', label: '行程列表' },
-            { value: 'cal', label: '行事曆' },
-          ]}
-          style={{ width: 240 }}
-        />
-        {view === 'list' ? (
-          <SearchField
-            value={q}
-            onChangeText={(t) => {
-              setQ(t);
-              setPage(1);
-            }}
-            placeholder="搜尋客戶、業務或日期"
-            style={{ flex: 1, minWidth: 220, maxWidth: 420 }}
-          />
-        ) : null}
-      </Row>
-
-      {view === 'list' ? (
-        <>
-          <AdminTable
-            rows={list.slice((page - 1) * PAGE, page * PAGE)}
-            keyOf={(r) => r.id}
-            onRowPress={(r) => openForm(r)}
-            minWidth={760}
-            cols={[
-              { key: 'd', title: '日期', width: 150, render: (r) => `${fmtDate(r.date)}(${weekday(r.date)})${r.time}${r.endTime ? `–${r.endTime}` : ''}` },
-              { key: 'u', title: '業務', width: 90, render: (r) => userById(s, r.salesId)?.name || '—' },
-              { key: 'c', title: '客戶', render: (r) => `${customerById(s, r.customerId)?.name || '—'}${r.status === 'cancelled' ? `(已取消:${r.cancelReason || ''})` : ''}${r.createdBy === r.salesId ? '・業務自排' : ''}` },
-              { key: 't', title: '拜訪類型', width: 90, render: (r) => <Chip label={r.visitType} tone={r.visitType === '初次' ? 'teal' : 'orange'} /> },
-              { key: 'q', title: '題組', render: (r) => setById(s, r.questionSetId)?.name || '—' },
-              { key: 'n', title: '目的/備註', render: (r) => [r.purpose, r.note].filter(Boolean).join('|') || '—' },
-              {
-                key: 'x',
-                title: '',
-                width: 50,
-                render: (r) => (
-                  <IconButton
-                    name="trash"
-                    size={16}
-                    color={C.text3}
-                    label="刪除"
-                    disabled={!!r.visitId}
-                    onPress={async () => {
-                      if (await confirmDialog({ title: '刪除這筆安排?', ok: '刪除', danger: true })) deleteSchedule(r.id);
-                    }}
-                  />
-                ),
-              },
-            ]}
-          />
-          <Txt size={T.small} color={C.text2} style={{ marginTop: SP.sm }}>
-            本月共安排 {s.schedules.filter((x) => x.date.startsWith(month)).length} 筆
+  /* ---------- 共用:行程小卡 ---------- */
+  const eventChip = (x: Schedule, showSales?: boolean, compact?: boolean) => {
+    const st = scheduleStatus(s, x);
+    const on = x.id === selId;
+    return (
+      <Pressable
+        key={x.id}
+        onPress={() => pickEvent(x)}
+        accessibilityRole="button"
+        accessibilityLabel={`${x.time} ${customerById(s, x.customerId)?.name || ''} ${ST[st].label}`}
+        style={({ pressed }) => [styles.ev, compact && { paddingHorizontal: 8 }, on && styles.evOn, pressed && { opacity: 0.85 }]}
+      >
+        <NineImage src={ST[st].frame} slice={CAL.evSlice} width={12} />
+        <Row gap={6} style={{ justifyContent: 'space-between' }}>
+          <Txt size={T.tiny + 1} weight="800" color={ST[st].color} numberOfLines={1} style={{ flexShrink: 1 }}>
+            {x.time}
+            {x.endTime && !compact ? `–${x.endTime}` : ''}
           </Txt>
-          <Pager page={page} pages={pages} onChange={setPage} />
-        </>
-      ) : (
-        <Panel>
-          <Row style={{ justifyContent: 'space-between', marginBottom: SP.md }}>
-            <Button title="‹ 上週" small full={false} variant="ghost" onPress={() => setWeekStart(addDays(weekStart, -7))} />
-            <Txt weight="700">
-              {fmtDate(days[0])} – {fmtDate(days[6])}
-            </Txt>
-            <Button title="下週 ›" small full={false} variant="ghost" onPress={() => setWeekStart(addDays(weekStart, 7))} />
+          <Image source={ST[st].icon} style={{ width: 14, height: 14 }} />
+        </Row>
+        <Txt size={T.small} weight="800" numberOfLines={1} style={st === 'cancelled' ? styles.strike : undefined}>
+          {shortName(customerById(s, x.customerId)?.name)}
+        </Txt>
+        {showSales || isManagerArranged(x) ? (
+          <Row gap={4} style={{ marginTop: 2 }}>
+            {showSales ? (
+              <Txt size={T.tiny} color={C.text2} numberOfLines={1} style={{ flexShrink: 1 }}>
+                {userById(s, x.salesId)?.name}
+              </Txt>
+            ) : null}
+            {isManagerArranged(x) ? (
+              <View style={styles.mgr}>
+                <Txt size={10} weight="800" color="#FFFFFF">
+                  主管
+                </Txt>
+              </View>
+            ) : null}
           </Row>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SP.sm }}>
+        ) : null}
+      </Pressable>
+    );
+  };
+
+  /* ---------- 共用:虛線 + 安排框 ---------- */
+  const addBox = ({ onPress, h = 40, label }: { onPress: () => void; h?: number; label?: string }) => (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label || '安排拜訪'}
+      style={({ pressed }) => [
+        {
+          height: h,
+          justifyContent: 'center',
+          alignItems: 'center',
+          opacity: pressed ? 0.7 : 1,
+        },
+      ]}
+    >
+      <Capsule3 l={CAL.addL} m={CAL.addM} r={CAL.addR} cap={h * CAL.addRatio.l} />
+      {label ? (
+        <Txt size={T.tiny + 1} weight="700" color="#7FE9F2" style={{ marginLeft: h * 0.5 }}>
+          {label}
+        </Txt>
+      ) : null}
+    </Pressable>
+  );
+
+  /* ---------- 週檢視:業務 × 7 天 ---------- */
+  const weekView = () => (
+    <ScrollView horizontal showsHorizontalScrollIndicator>
+      <View style={{ width: NAME_W + 7 * colW }}>
+        <View style={styles.tr}>
+          <View style={[styles.nameCell, styles.th]}>
+            <Txt size={T.small} weight="800" color={C.text2}>
+              業務
+            </Txt>
+          </View>
+          {days.map((d, i) => (
+            <Pressable
+              key={d}
+              onPress={() => {
+                setMode('day');
+                setAnchor(d);
+              }}
+              style={[styles.dayCell, styles.th, { width: colW }, d === today && styles.todayCol]}
+            >
+              <Txt size={T.small} weight="800" color={d === today ? '#FFB066' : C.text2}>
+                週{WK[i]} {md(d)}
+              </Txt>
+            </Pressable>
+          ))}
+        </View>
+        {sales.map((u) => (
+          <View key={u.id} style={styles.tr}>
+            <View style={styles.nameCell}>
+              <Txt weight="800" numberOfLines={1}>
+                {u.name}
+              </Txt>
+              {u.team ? (
+                <Txt size={T.tiny} color={C.text3} numberOfLines={1}>
+                  {u.team}
+                </Txt>
+              ) : null}
+            </View>
             {days.map((d) => {
-              const items = s.schedules.filter((x) => x.date === d).sort((a, b) => a.time.localeCompare(b.time));
-              const isToday = d === ymd();
+              const items = inRange.filter((x) => x.salesId === u.id && x.date === d);
+              const k = `${u.id}|${d}`;
               return (
-                <View key={d} style={[styles.day, isToday && { borderColor: C.teal }]}>
-                  <Txt size={T.small} weight="700" color={isToday ? C.teal : C.text2}>
-                    週{weekday(d)} {parseYmd(d).getDate()}
-                  </Txt>
-                  {items.map((x) => (
-                    <Pressable key={x.id} onPress={() => openForm(x)} style={styles.event}>
-                      <Txt size={T.tiny + 1} weight="700" color={x.visitType === '初次' ? C.teal : C.orange}>
-                        {x.time} {userById(s, x.salesId)?.name}
-                      </Txt>
-                      <Txt size={T.tiny + 1} numberOfLines={1} style={x.status === 'cancelled' ? { textDecorationLine: 'line-through', color: '#FF8A86' } : undefined}>
-                        {customerById(s, x.customerId)?.name.replace(/(股份)?有限公司$/, '')}
-                      </Txt>
-                    </Pressable>
-                  ))}
-                </View>
+                <Pressable key={d} onHoverIn={() => setHover(k)} onHoverOut={() => setHover((h) => (h === k ? '' : h))} style={[styles.dayCell, { width: colW }, d === today && styles.todayCol]}>
+                  {items.map((x) => eventChip(x, false, colW < 120))}
+                  {!items.length || hover === k
+                    ? addBox({
+                        h: items.length ? 30 : 40,
+                        onPress: () => openNew(d, u.id),
+                      })
+                    : null}
+                </Pressable>
               );
             })}
           </View>
-        </Panel>
-      )}
+        ))}
+      </View>
+    </ScrollView>
+  );
 
-      <Sheet
-        visible={!!open && !pickCustomer}
-        onClose={() => setOpen(null)}
-        title={open === 'new' ? '安排拜訪' : '編輯拜訪安排'}
-        footer={
-          <Button
-            title="儲存"
-            disabled={!valid}
+  /* ---------- 日檢視:業務 × 時間軸 ---------- */
+  const dayView = () => {
+    const dayItems = inRange.filter((x) => x.date === anchor);
+    let from = 8 * 60;
+    let to = 19 * 60;
+    dayItems.forEach((x) => {
+      from = Math.min(from, Math.floor(toMin(x.time) / 60) * 60);
+      to = Math.max(to, Math.ceil(endMin(x) / 60) * 60);
+    });
+    to = Math.min(to, 24 * 60);
+    const hours = Array.from({ length: (to - from) / 60 }, (_, i) => from + i * 60);
+    const hourW = Math.max(54, (innerW - NAME_W - 12) / hours.length);
+    const W = hours.length * hourW;
+    const px = (m: number) => ((m - from) / 60) * hourW;
+    const now = new Date();
+    const nowM = now.getHours() * 60 + now.getMinutes();
+    const showNow = anchor === today && nowM >= from && nowM <= to;
+    return (
+      <ScrollView horizontal showsHorizontalScrollIndicator>
+        <View style={{ width: NAME_W + W + 8 }}>
+          <View style={[styles.tr, { height: 40 }]}>
+            <View style={[styles.nameCell, styles.th, { height: 40 }]}>
+              <Txt size={T.small} weight="800" color={C.text2}>
+                業務
+              </Txt>
+            </View>
+            <View style={{ width: W, height: 40 }}>
+              {hours.map((h) => (
+                <Txt key={h} size={T.tiny + 1} weight="700" color={C.text2} style={[styles.hourLbl, { left: px(h) }]}>
+                  {toHm(h)}
+                </Txt>
+              ))}
+            </View>
+          </View>
+          {sales.map((u) => {
+            const items = dayItems.filter((x) => x.salesId === u.id);
+            const busy = items
+              .map((x) => [toMin(x.time), endMin(x)] as const)
+              .sort((p, q) => p[0] - q[0]);
+            // 空檔(至少 60 分鐘)才放「+ 安排」
+            const gaps: [number, number][] = [];
+            let cur = from;
+            busy.forEach(([st, en]) => {
+              if (st - cur >= 60) gaps.push([cur, st]);
+              cur = Math.max(cur, en);
+            });
+            if (to - cur >= 60) gaps.push([cur, to]);
+            return (
+              <View key={u.id} style={[styles.tr, { height: ROW_H + 12 }]}>
+                <View style={[styles.nameCell, { height: ROW_H + 12 }]}>
+                  <Txt weight="800" numberOfLines={1}>
+                    {u.name}
+                  </Txt>
+                  <Txt size={T.tiny} color={C.text3}>
+                    {items.filter((x) => scheduleStatus(s, x) !== 'cancelled').length} 個行程
+                  </Txt>
+                </View>
+                <View style={{ width: W, height: ROW_H + 12 }}>
+                  {hours.map((h) => (
+                    <View key={h} style={[styles.hourLine, { left: px(h) }]} />
+                  ))}
+                  {gaps.map(([g0, g1]) => (
+                    <View key={g0} style={[styles.gap, { left: px(g0) + 2, width: px(g1) - px(g0) - 4 }]}>
+                      <Image source={CAL.stripe} resizeMode="repeat" style={[StyleSheet.absoluteFill, { opacity: 0.35 }]} />
+                      <View
+                        style={{
+                          flex: 1,
+                          justifyContent: 'center',
+                          paddingHorizontal: 6,
+                        }}
+                      >
+                        {addBox({
+                          h: 34,
+                          label: px(g1) - px(g0) > 130 ? `${toHm(g0)} 安排` : undefined,
+                          onPress: () => openNew(anchor, u.id, toHm(g0)),
+                        })}
+                      </View>
+                    </View>
+                  ))}
+                  {items.map((x) => (
+                    <View
+                      key={x.id}
+                      style={{
+                        position: 'absolute',
+                        top: 6,
+                        left: px(toMin(x.time)) + 2,
+                        width: Math.max(62, px(endMin(x)) - px(toMin(x.time)) - 4),
+                      }}
+                    >
+                      {eventChip(x, false, true)}
+                    </View>
+                  ))}
+                </View>
+              </View>
+            );
+          })}
+          {showNow ? (
+            <View pointerEvents="none" style={[styles.nowWrap, { left: NAME_W + px(nowM) - 40 }]}>
+              <View
+                style={{
+                  width: 80,
+                  height: 80 / CAL.nowRatio,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Image source={CAL.now} style={StyleSheet.absoluteFill} resizeMode="stretch" />
+                <Txt size={T.tiny + 1} weight="800" color="#FFFFFF" style={{ marginTop: -4 }}>
+                  {toHm(nowM)}
+                </Txt>
+              </View>
+              <View style={styles.nowLine} />
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+    );
+  };
+
+  /* ---------- 月檢視 ---------- */
+  const monthView = () => {
+    const first = parseYmd(days[0]);
+    const start = mondayOf(first);
+    const weeks = Math.ceil((((first.getDay() + 6) % 7) + days.length) / 7);
+    const cells = Array.from({ length: weeks * 7 }, (_, i) => ymd(addDays(start, i)));
+    const allMonth = s.schedules.filter((x) => sales.some((u) => u.id === x.salesId));
+    return (
+      <View>
+        <View style={{ flexDirection: 'row' }}>
+          {WK.map((w) => (
+            <Txt key={w} size={T.small} weight="800" color={C.text2} center style={{ width: `${100 / 7}%`, paddingVertical: 8 }}>
+              {w}
+            </Txt>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          {cells.map((d) => {
+            const inM = d.slice(0, 7) === days[0].slice(0, 7);
+            const items = allMonth.filter((x) => x.date === d);
+            const c = { done: 0, scheduled: 0, cancelled: 0 } as Record<St, number>;
+            items.forEach((x) => (c[scheduleStatus(s, x)] += 1));
+            const mgr = items.filter(isManagerArranged).length;
+            const on = d === selDay;
+            return (
+              <Pressable
+                key={d}
+                onPress={() => {
+                  setSelDay(d);
+                  setSelId('');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${md(d)} ${items.length} 個行程`}
+                style={[styles.mCell, !inM && { opacity: 0.35 }]}
+              >
+                {on ? <NineImage src={CAL.sel} slice={CAL.selSlice} width={16} /> : <View style={[StyleSheet.absoluteFill, styles.mCellBg, d === today && { borderColor: 'rgba(255,176,102,0.7)' }]} />}
+                <Row style={{ justifyContent: 'space-between' }}>
+                  <Txt weight="800" color={d === today ? '#FFB066' : C.text}>
+                    {parseYmd(d).getDate()}
+                  </Txt>
+                  {items.length ? (
+                    <Txt size={T.tiny + 1} weight="800" color={C.text2}>
+                      {items.length} 筆
+                    </Txt>
+                  ) : null}
+                </Row>
+                {!narrow ? (
+                  <View style={{ marginTop: 4, gap: 2 }}>
+                    {(['done', 'scheduled', 'cancelled'] as St[]).map((k) =>
+                      c[k] ? (
+                        <Row key={k} gap={4}>
+                          <View style={[styles.dot, { backgroundColor: ST[k].color }]} />
+                          <Txt size={T.tiny} color={ST[k].color}>
+                            {ST[k].label} {c[k]}
+                          </Txt>
+                        </Row>
+                      ) : null,
+                    )}
+                    {mgr ? (
+                      <Txt size={T.tiny} weight="800" color="#FFB066">
+                        主管 {mgr}
+                      </Txt>
+                    ) : null}
+                  </View>
+                ) : items.length ? (
+                  <Row gap={2} style={{ marginTop: 4 }}>
+                    {(['done', 'scheduled', 'cancelled'] as St[]).map((k) => (c[k] ? <View key={k} style={[styles.dot, { backgroundColor: ST[k].color }]} /> : null))}
+                  </Row>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
+
+  /* ---------- 手機/窄螢幕:清單 ---------- */
+  const listView = () => (
+    <View style={{ gap: SP.md }}>
+      {days.map((d) => {
+        const items = inRange.filter((x) => x.date === d);
+        return (
+          <View key={d}>
+            <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+              <Txt weight="800" color={d === today ? '#FFB066' : C.text2}>
+                {md(d)}(週{WK0[parseYmd(d).getDay()]})
+              </Txt>
+              <Pressable onPress={() => openNew(d)} hitSlop={8}>
+                <Txt size={T.small} weight="800" color="#7FE9F2">
+                  + 安排
+                </Txt>
+              </Pressable>
+            </Row>
+            {items.length ? (
+              <View style={{ gap: 8 }}>{items.map((x) => eventChip(x, true))}</View>
+            ) : (
+              <Txt size={T.small} color={C.text3}>
+                沒有行程
+              </Txt>
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+
+  /* ---------- 右側:當天清單(月檢視)+ 行程詳細 ---------- */
+  const dayList = mode === 'month' ? s.schedules.filter((x) => x.date === selDay && sales.some((u) => u.id === x.salesId)).sort((p, q) => p.time.localeCompare(q.time)) : [];
+  const side = (
+    <View style={{ gap: SP.lg }}>
+      {mode === 'month' ? (
+        <GlassFrame kind="row" padding={14}>
+          <Row style={{ justifyContent: 'space-between', marginBottom: SP.sm }}>
+            <Txt size={T.h3} weight="800">
+              {selDay.replace(/-/g, '/')}(週{WK0[parseYmd(selDay).getDay()]})
+            </Txt>
+            <Txt size={T.small} color={C.text2}>
+              {dayList.length} 個行程
+            </Txt>
+          </Row>
+          <View style={{ gap: 8 }}>{dayList.map((x) => eventChip(x, true))}</View>
+          <View style={{ marginTop: SP.md }}>
+            {addBox({
+              h: 40,
+              label: '+ 安排拜訪',
+              onPress: () => openNew(selDay),
+            })}
+          </View>
+        </GlassFrame>
+      ) : null}
+      {sel ? (
+        <Detail x={sel} s={s} onEdit={() => openEdit(sel)} onDeleted={() => setSelId('')} onClose={() => setSelId('')} />
+      ) : mode !== 'month' ? (
+        <GlassFrame kind="row" padding={18}>
+          <Txt size={T.small} color={C.text2} center>
+            點選行程查看詳細資訊;{mode === 'week' ? '空白格' : '斜線空檔'}
+            按「+」可直接幫業務安排拜訪
+          </Txt>
+        </GlassFrame>
+      ) : null}
+    </View>
+  );
+
+  const statCard = (label: string, value: number, icon: ImageSourcePropType, color: string) => (
+    <View key={label} style={styles.statWrap}>
+      <GlassFrame kind="mini" padding={14} style={{ flex: 1, overflow: 'hidden' }}>
+        <Image source={icon} style={styles.statBig} />
+        <Row gap={8}>
+          <Image source={icon} style={{ width: 22, height: 22 }} />
+          <Txt size={T.small} weight="700" color={C.text2}>
+            {label}
+          </Txt>
+        </Row>
+        <Txt size={30} weight="800" color={color} style={{ marginTop: 4 }}>
+          {value}
+        </Txt>
+      </GlassFrame>
+    </View>
+  );
+
+  const salesName = salesFilter ? userById(s, salesFilter)?.name : '';
+  return (
+    <View>
+      <PageTitle title="行事曆" right={<Button title="+ 安排拜訪" small full={false} onPress={() => openNew(mode === 'month' ? selDay : mode === 'day' ? anchor : today)} />} />
+      <Row gap={SP.md} style={{ flexWrap: 'wrap', marginBottom: SP.lg, alignItems: 'center' }}>
+        <Image source={CAL.icCalO} style={{ width: 34, height: 34 }} />
+        <GlassSegment
+          value={mode}
+          onChange={(v) => {
+            setMode(v);
+            setSelId('');
+          }}
+          options={[
+            { value: 'day', label: '日' },
+            { value: 'week', label: '週' },
+            { value: 'month', label: '月' },
+          ]}
+          style={{ width: 210 }}
+        />
+        <View style={styles.nav}>
+          <Capsule3 l={LIST.fieldL} m={LIST.fieldM} r={LIST.fieldR} cap={56 * (104 / 168)} />
+          <Pressable onPress={() => shift(-1)} hitSlop={10} accessibilityLabel="上一段" style={styles.navBtn}>
+            <Image
+              source={HOME_UI.chevron}
+              style={{
+                width: 16,
+                height: 16,
+                transform: [{ rotate: '180deg' }],
+              }}
+            />
+          </Pressable>
+          <Txt weight="800" style={{ minWidth: 170 }} center>
+            {rangeLabel}
+          </Txt>
+          <Pressable onPress={() => shift(1)} hitSlop={10} accessibilityLabel="下一段" style={styles.navBtn}>
+            <Image source={HOME_UI.chevron} style={{ width: 16, height: 16 }} />
+          </Pressable>
+        </View>
+        <Button
+          title={mode === 'day' ? '今天' : mode === 'week' ? '本週' : '本月'}
+          small
+          full={false}
+          variant="secondary"
+          onPress={() => {
+            setAnchor(today);
+            setSelDay(today);
+          }}
+        />
+        <View style={{ width: 230 }}>
+          <GlassSelect icon={CAL.icUser} value={salesName} placeholder="全部業務" onPress={() => setPickSales(true)} onClear={() => setSalesFilter('')} />
+        </View>
+      </Row>
+
+      <View style={styles.stats}>
+        {statCard('行程總數', stats.total, CAL.icCalT, '#5FF0E4')}
+        {statCard('已完成', stats.done, CAL.icCheck, '#5FF0E4')}
+        {statCard('已排定', stats.scheduled, CAL.icCalClock, '#FFD84D')}
+        {statCard('已取消', stats.cancelled, CAL.icX, '#FF8A86')}
+      </View>
+
+      <View
+        style={{
+          flexDirection: sideRight ? 'row' : 'column',
+          gap: SP.lg,
+          alignItems: 'flex-start',
+        }}
+      >
+        <View
+          style={{
+            flex: sideRight ? 1 : undefined,
+            alignSelf: 'stretch',
+            minWidth: 0,
+          }}
+        >
+          <GlassFrame kind="row" padding={12}>
+            <View>
+              {!sales.length ? (
+                <Txt color={C.text3} center style={{ padding: SP.xl }}>
+                  還沒有業務帳號
+                </Txt>
+              ) : mode === 'month' ? (
+                monthView()
+              ) : narrow ? (
+                listView()
+              ) : mode === 'week' ? (
+                weekView()
+              ) : (
+                dayView()
+              )}
+            </View>
+          </GlassFrame>
+          <Row gap={SP.lg} style={{ flexWrap: 'wrap', marginTop: SP.lg }}>
+            {(['done', 'scheduled', 'cancelled'] as St[]).map((k) => (
+              <Row key={k} gap={6}>
+                <View style={{ width: 30, height: 16 }}>
+                  <NineImage src={ST[k].frame} slice={CAL.evSlice} width={6} />
+                </View>
+                <Txt size={T.small} color={C.text2}>
+                  {ST[k].label}
+                </Txt>
+              </Row>
+            ))}
+            <Row gap={6}>
+              <View style={styles.mgr}>
+                <Txt size={10} weight="800" color="#FFFFFF">
+                  主管
+                </Txt>
+              </View>
+              <Txt size={T.small} color={C.text2}>
+                主管安排
+              </Txt>
+            </Row>
+            {mode === 'day' ? (
+              <Row gap={6}>
+                <View
+                  style={{
+                    width: 30,
+                    height: 16,
+                    borderRadius: 4,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: 'rgba(0,229,255,0.3)',
+                  }}
+                >
+                  <Image source={CAL.stripe} resizeMode="repeat" style={[StyleSheet.absoluteFill, { opacity: 0.5 }]} />
+                </View>
+                <Txt size={T.small} color={C.text2}>
+                  空檔
+                </Txt>
+              </Row>
+            ) : null}
+          </Row>
+        </View>
+        <View
+          style={{
+            width: sideRight ? 330 : wide && sel ? 520 : undefined,
+            alignSelf: sideRight || (wide && sel) ? 'flex-start' : 'stretch',
+          }}
+        >
+          {side}
+        </View>
+      </View>
+
+      <Sheet visible={pickSales} onClose={() => setPickSales(false)} title="選擇業務" center>
+        <ListRow
+          title="全部業務"
+          onPress={() => {
+            setSalesFilter('');
+            setPickSales(false);
+          }}
+        />
+        {allSales.map((u) => (
+          <ListRow
+            key={u.id}
+            title={u.name}
+            sub={u.team}
             onPress={() => {
-              const t = f.time.padStart(5, '0');
-              upsertSchedule({ ...(open && open !== 'new' ? { endTime: open.endTime, status: open.status } : {}), id: open && open !== 'new' ? open.id : undefined, date: f.date, time: t, salesId: f.salesId, customerId: f.customerId, visitType: f.visitType, questionSetId: f.questionSetId, purpose: f.purpose.trim() || undefined, note: f.note.trim() || undefined, visitId: open && open !== 'new' ? open.visitId : undefined });
-              setOpen(null);
+              setSalesFilter(u.id);
+              setPickSales(false);
             }}
           />
-        }
-      >
-        <Field label="日期(YYYY-MM-DD)" value={f.date} onChangeText={(t) => setF({ ...f, date: t })} />
-        <Row style={{ flexWrap: 'wrap', marginTop: -SP.sm, marginBottom: SP.md }}>
-          {[0, 1, 2, 7].map((n) => (
-            <Chip key={n} label={n === 0 ? '今天' : n === 1 ? '明天' : n === 2 ? '後天' : '下週'} tone="teal" selected={false} onPress={() => setF({ ...f, date: ymd(addDays(new Date(), n)) })} />
-          ))}
-        </Row>
-        <Field label="時間(HH:mm)" value={f.time} onChangeText={(t) => setF({ ...f, time: t })} />
-        <Txt size={T.small} color={C.text2} weight="600" style={{ marginBottom: 6 }}>
-          業務
-        </Txt>
-        <Row style={{ flexWrap: 'wrap', marginBottom: SP.md }}>
-          {salesUsers(s).filter((u) => u.active).map((u) => (
-            <Chip key={u.id} label={u.name} tone={f.salesId === u.id ? 'orange' : 'gray'} onPress={() => setF({ ...f, salesId: u.id })} style={{ height: 32, paddingHorizontal: 12 }} />
-          ))}
-        </Row>
-        <Txt size={T.small} color={C.text2} weight="600" style={{ marginBottom: 6 }}>
-          客戶
-        </Txt>
-        <Pressable onPress={() => setPickCustomer(true)} style={styles.pick}>
-          <Txt color={f.customerId ? C.text : C.text3}>{customerById(s, f.customerId)?.name || '選擇客戶'}</Txt>
-        </Pressable>
-        <Txt size={T.small} color={C.text2} weight="600" style={{ marginBottom: 6, marginTop: SP.md }}>
-          拜訪類型
-        </Txt>
-        <Segmented
-          value={f.visitType}
-          onChange={(v) => setF({ ...f, visitType: v, questionSetId: suggestedSetId(s, f.customerId, v) || f.questionSetId })}
-          options={[
-            { value: '初次', label: '初次' },
-            { value: '複訪', label: '複訪' },
-          ]}
-          style={{ marginBottom: SP.md }}
-        />
-        <Txt size={T.small} color={C.text2} weight="600" style={{ marginBottom: 6 }}>
-          題組
-        </Txt>
-        <Row style={{ flexWrap: 'wrap', marginBottom: SP.md }}>
-          {setsForCustomer(s, f.customerId).map((x) => (
-            <Chip key={x.id} label={`${x.scope === 'customer' ? '專屬・' : x.defaultFirstVisit ? '★ ' : ''}${x.name}`} tone={f.questionSetId === x.id ? 'orange' : x.scope === 'customer' ? 'teal' : 'gray'} onPress={() => setF({ ...f, questionSetId: x.id })} style={{ height: 32, paddingHorizontal: 12 }} />
-          ))}
-        </Row>
-        <Field label="拜訪目的" value={f.purpose} onChangeText={(t) => setF({ ...f, purpose: t })} placeholder="例:初次拜訪,了解現有設備與擴線計畫" />
-        <Field label="備註" value={f.note} onChangeText={(t) => setF({ ...f, note: t })} placeholder="例:確認 8 台交期" />
+        ))}
       </Sheet>
-      <CustomerPicker
-        visible={pickCustomer}
-        selectedId={f.customerId}
-        onClose={() => setPickCustomer(false)}
-        onPick={(c) => {
-          {
-            const vt = customerVisitType(s, c.id);
-            setF({ ...f, customerId: c.id, visitType: vt, salesId: c.ownerId || f.salesId, questionSetId: suggestedSetId(s, c.id, vt) || f.questionSetId });
-          }
-          setPickCustomer(false);
-        }}
-      />
+      {sheet ? (
+        <ScheduleSheet key={sheet.key} visible onClose={() => setSheet(null)} editing={sheet.editing} date={sheet.date} salesId={sheet.salesId} defaultTime={sheet.time} salesOptions={allSales} />
+      ) : null}
     </View>
   );
 }
 
+/** 右側行程詳細資訊 */
+function Detail({ x, s, onEdit, onDeleted, onClose }: { x: Schedule; s: AppState; onEdit: () => void; onDeleted: () => void; onClose: () => void }) {
+  const st = scheduleStatus(s, x);
+  const c = customerById(s, x.customerId);
+  const u = userById(s, x.salesId);
+  const by = userById(s, x.createdBy);
+  const d = parseYmd(x.date);
+  const line = (icon: ImageSourcePropType, label: string, value?: string, tint?: boolean) => (
+    <Row gap={10} style={{ alignItems: 'flex-start', marginBottom: 10 }}>
+      <Image
+        source={icon}
+        style={{
+          width: 20,
+          height: 20,
+          marginTop: 1,
+          tintColor: tint ? '#5FF0E4' : undefined,
+        }}
+      />
+      <Txt size={T.small} color={C.text2} style={{ width: 62 }}>
+        {label}
+      </Txt>
+      <Txt size={T.small} weight="700" style={{ flex: 1 }}>
+        {value || '—'}
+      </Txt>
+    </Row>
+  );
+  return (
+    <GlassFrame kind="row" padding={16}>
+      <Row
+        style={{
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          marginBottom: SP.md,
+        }}
+      >
+        <Row gap={10} style={{ flex: 1, alignItems: 'flex-start' }}>
+          <Image source={CAL.icBuilding} style={{ width: 28, height: 28 }} />
+          <View style={{ flex: 1 }}>
+            <Txt size={T.h3} weight="800" style={st === 'cancelled' ? styles.strike : undefined}>
+              {c?.name || '—'}
+            </Txt>
+            <Row gap={6} style={{ marginTop: 6, flexWrap: 'wrap' }}>
+              <GlowChip tone={ST[st].chip} label={ST[st].label} />
+              {isManagerArranged(x) ? <OrangeChip label="主管安排" /> : null}
+            </Row>
+          </View>
+        </Row>
+        <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="關閉">
+          <Txt size={18} weight="800" color={C.text2}>
+            ✕
+          </Txt>
+        </Pressable>
+      </Row>
+      {line(CAL.icUser, '業務', u ? `${u.name}${u.team ? `(${u.team})` : ''}` : undefined)}
+      {line(CAL.icCalendar, '時間', `${x.date.replace(/-/g, '/')}(${WK0[d.getDay()]}) ${x.time}${x.endTime ? ` – ${x.endTime}` : ''}`)}
+      {line(CAL.icTarget, '拜訪目的', x.purpose)}
+      {line(RUI.layers, '題組', setById(s, x.questionSetId)?.name, true)}
+      {line(CAL.icSpark, '拜訪類型', x.visitType)}
+      {isManagerArranged(x) && by ? line(CAL.icPencil, '安排者', by.name) : null}
+      {x.note ? (
+        <View style={styles.noteBox}>
+          <Row gap={8} style={{ marginBottom: 4 }}>
+            <Image source={CAL.icComment} style={{ width: 18, height: 18 }} />
+            <Txt size={T.small} weight="700" color={C.text2}>
+              備註
+            </Txt>
+          </Row>
+          <Txt size={T.small}>{x.note}</Txt>
+        </View>
+      ) : null}
+      {st === 'cancelled' ? (
+        <View
+          style={[
+            styles.noteBox,
+            {
+              borderColor: 'rgba(255,90,90,0.55)',
+              backgroundColor: 'rgba(60,14,20,0.55)',
+            },
+          ]}
+        >
+          <Row gap={8} style={{ marginBottom: 4 }}>
+            <Image source={CAL.icX} style={{ width: 18, height: 18 }} />
+            <Txt size={T.small} weight="700" color="#FF8A86">
+              取消原因
+              {x.cancelledBy ? `(${userById(s, x.cancelledBy)?.name || ''})` : ''}
+            </Txt>
+          </Row>
+          <Txt size={T.small}>{x.cancelReason || '未填寫'}</Txt>
+        </View>
+      ) : null}
+      <Row gap={SP.md} style={{ marginTop: SP.md }}>
+        <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="編輯" style={({ pressed }) => [styles.actBtn, { opacity: pressed ? 0.8 : 1 }]}>
+          <Capsule3 l={LIST.fieldL} m={LIST.fieldM} r={LIST.fieldR} cap={48 * (104 / 168)} />
+          <Image source={CAL.icPencil} style={{ width: 18, height: 18 }} />
+          <Txt weight="800">編輯</Txt>
+        </Pressable>
+        <Pressable
+          disabled={!!x.visitId}
+          onPress={async () => {
+            if (
+              await confirmDialog({
+                title: '刪除這個行程?',
+                message: `${c?.name || ''} ${x.date} ${x.time}\n刪除後業務端也會一起移除。`,
+                ok: '刪除',
+                danger: true,
+              })
+            ) {
+              deleteSchedule(x.id);
+              onDeleted();
+            }
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="刪除"
+          style={({ pressed }) => [styles.actBtn, { opacity: x.visitId ? 0.4 : pressed ? 0.8 : 1 }]}
+        >
+          <Capsule3 l={CAL.btnRL} m={CAL.btnRM} r={CAL.btnRR} cap={48 * (74 / 120)} />
+          <Image source={CAL.icTrash} style={{ width: 18, height: 18 }} />
+          <Txt weight="800" color="#FFFFFF">
+            刪除
+          </Txt>
+        </Pressable>
+      </Row>
+      {x.visitId ? (
+        <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: 6 }}>
+          已開始記錄的行程不能刪除
+        </Txt>
+      ) : null}
+    </GlassFrame>
+  );
+}
+
 const styles = StyleSheet.create({
-  day: { flexGrow: 1, flexBasis: 130, minHeight: 140, borderWidth: 1, borderColor: C.line, borderRadius: R.md, padding: SP.sm, gap: 6, backgroundColor: 'rgba(5,20,27,0.6)' },
-  event: { borderRadius: R.sm, padding: 6, backgroundColor: C.surface2 },
-  pick: { borderWidth: 1, borderColor: 'rgba(145,167,173,0.75)', borderRadius: R.pill, paddingHorizontal: SP.lg, height: 46, justifyContent: 'center', backgroundColor: 'rgba(5,20,27,0.92)' },
+  tr: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,229,255,0.14)',
+  },
+  th: { minHeight: 40, justifyContent: 'center' },
+  nameCell: {
+    width: NAME_W,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    justifyContent: 'center',
+  },
+  dayCell: {
+    minHeight: ROW_H + 16,
+    padding: 6,
+    gap: 6,
+    borderLeftWidth: 1,
+    borderLeftColor: 'rgba(0,229,255,0.1)',
+  },
+  todayCol: { backgroundColor: 'rgba(255,138,31,0.07)' },
+  ev: {
+    minHeight: 58,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    justifyContent: 'center',
+  },
+  evOn: {
+    transform: [{ scale: 1.03 }],
+    shadowColor: '#FFFFFF',
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+  },
+  strike: { textDecorationLine: 'line-through', color: '#FF8A86' },
+  mgr: {
+    backgroundColor: '#E8730F',
+    borderRadius: 6,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  hourLbl: {
+    position: 'absolute',
+    top: 12,
+    marginLeft: -18,
+    width: 40,
+    textAlign: 'center',
+  },
+  hourLine: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 1,
+    backgroundColor: 'rgba(0,229,255,0.1)',
+  },
+  gap: {
+    position: 'absolute',
+    top: 6,
+    bottom: 6,
+    borderRadius: 10,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(0,229,255,0.16)',
+  },
+  nowWrap: {
+    position: 'absolute',
+    top: 2,
+    bottom: 0,
+    width: 80,
+    alignItems: 'center',
+  },
+  nowLine: {
+    flex: 1,
+    width: 2,
+    backgroundColor: '#FF8A1F',
+    shadowColor: '#FF8A1F',
+    shadowOpacity: 0.9,
+    shadowRadius: 6,
+  },
+  mCell: { width: `${100 / 7}%`, minHeight: 96, padding: 10 },
+  mCellBg: {
+    margin: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(0,229,255,0.16)',
+    backgroundColor: 'rgba(5,24,31,0.55)',
+  },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  stats: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SP.md,
+    marginBottom: SP.lg,
+  },
+  statWrap: { flexGrow: 1, flexBasis: 150, minHeight: 96, padding: 6 },
+  statBig: {
+    position: 'absolute',
+    right: -6,
+    bottom: -10,
+    width: 84,
+    height: 84,
+    opacity: 0.14,
+  },
+  nav: {
+    height: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    gap: 6,
+    marginHorizontal: -4,
+  },
+  navBtn: { padding: 8 },
+  noteBox: {
+    marginTop: 4,
+    marginBottom: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(0,229,255,0.3)',
+    backgroundColor: 'rgba(3,20,26,0.6)',
+    padding: 10,
+  },
+  actBtn: {
+    flex: 1,
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
 });

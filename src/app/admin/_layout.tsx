@@ -18,7 +18,7 @@ const MENU: { href: string; label: string; img: ImageSourcePropType }[] = [
   { href: '/admin', label: '首頁總覽', img: ADMIN.home },
   { href: '/admin/customers', label: '客戶管理', img: ADMIN.customers },
   { href: '/admin/questions', label: '題庫與題組', img: ADMIN.questions },
-  { href: '/admin/schedule', label: '拜訪安排', img: ADMIN.schedule },
+  { href: '/admin/schedule', label: '行事曆', img: ADMIN.schedule },
   { href: '/admin/visits', label: '拜訪紀錄與匯出', img: ADMIN.visits },
   { href: '/admin/usage', label: '使用狀況與帳號', img: ADMIN.usage },
   { href: '/admin/settings', label: '系統設定', img: ADMIN.settings },

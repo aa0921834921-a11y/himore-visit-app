@@ -1,5 +1,6 @@
 import React from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { RUI, SCHED } from '../assets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, MAX_PHONE_WIDTH, R, SP, T } from '../theme';
 import { IconButton, Txt } from './ui';
@@ -12,6 +13,7 @@ export function Sheet({
   children,
   footer,
   maxHeight = '86%',
+  center = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -19,6 +21,8 @@ export function Sheet({
   children: React.ReactNode;
   footer?: React.ReactNode;
   maxHeight?: `${number}%`;
+  /** 標題置中+橘色底線+右上圓形 ✕(GPT 設計稿樣式) */
+  center?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   return (
@@ -27,7 +31,17 @@ export function Sheet({
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="關閉" />
         <View style={[styles.sheet, { maxHeight, paddingBottom: insets.bottom + SP.md }]}>
           <View style={styles.handle} />
-          {title ? (
+          {title && center ? (
+            <View style={styles.centerTitle}>
+              <Txt size={T.h2} weight="800" center>
+                {title}
+              </Txt>
+              <Image source={RUI.titleGlow} style={styles.titleGlow} resizeMode="stretch" />
+              <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="關閉" style={styles.closeBtn}>
+                <Image source={SCHED.close} style={{ width: 36, height: 36 }} />
+              </Pressable>
+            </View>
+          ) : title ? (
             <View style={styles.titleRow}>
               <Txt size={T.h3} weight="700" style={{ flex: 1 }}>
                 {title}
@@ -65,4 +79,7 @@ const styles = StyleSheet.create({
   },
   handle: { alignSelf: 'center', width: 52, height: 5, borderRadius: 3, backgroundColor: 'rgba(0,229,255,0.55)', marginBottom: SP.sm },
   titleRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: SP.lg, paddingRight: SP.xs, marginBottom: SP.xs },
+  centerTitle: { alignItems: 'center', paddingHorizontal: 56, marginBottom: SP.md },
+  titleGlow: { width: 220, height: 10, marginTop: 4 },
+  closeBtn: { position: 'absolute', right: SP.md, top: -2 },
 });

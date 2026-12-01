@@ -1,61 +1,73 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Image, StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Sheet } from './Sheet';
-import { Button, Chip, Field, ListRow, Row, Txt } from './ui';
-import { GlassSelect } from './ListUI';
+import { Button, Chip, ListRow, Row, Txt } from './ui';
+import { GlassFieldRow } from './ListUI';
+import { GlassFrame } from './GlassFrame';
 import { CustomerPicker } from './Pickers';
-import { LIST, RUI } from '../assets';
+import { DatePickerSheet, TimePickerSheet } from './DateTimePickers';
+import { CAL, HOME_UI, LIST, RUI } from '../assets';
 import { C, SP, T } from '../theme';
 import { useAppState } from '../store/store';
 import { upsertSchedule } from '../store/actions';
-import { customerById, customerVisitType, setById, setsForCustomer, suggestedSetId } from '../store/selectors';
-import { addDays, ymd } from '../lib/util';
-import type { Schedule } from '../types';
+import { customerById, customerVisitType, setById, setsForCustomer, suggestedSetId, userById } from '../store/selectors';
+import { addDays, parseYmd, ymd } from '../lib/util';
+import type { Schedule, User } from '../types';
 
-/** 時間輸入:接受 930、9:30、0930 → 09:30 */
-function normTime(t: string): string | null {
-  const m = t.trim().replace(':', ':').match(/^(\d{1,2}):?(\d{2})$/);
-  if (!m) return null;
-  const h = Number(m[1]);
-  const mi = Number(m[2]);
-  if (h > 23 || mi > 59) return null;
-  return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
-}
+const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+const fmtDate = (d: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  const x = parseYmd(d);
+  return `${d.replace(/-/g, '/')}(${WEEK[x.getDay()]})`;
+};
 
 /**
- * 新增/編輯行程(業務自己排;日期、時間完全自由設定)
- * 主管在後台安排的行程也可以在這裡改。
+ * 新增/編輯行程(GPT 設計稿):業務自己排;日期、時間完全自由設定(點選月曆、點選時間)
+ * 後台主管安排時多一個「業務」欄位(salesOptions);主管安排的行程業務也可以改。
+ * 呼叫端每次打開請給不同 key(重新掛載才會帶入新的初始值)。
  */
-export function ScheduleSheet({ visible, onClose, editing, date, salesId }: { visible: boolean; onClose: () => void; editing?: Schedule; date: string; salesId: string }) {
+export function ScheduleSheet({
+  visible,
+  onClose,
+  editing,
+  date,
+  salesId,
+  salesOptions,
+  defaultTime,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  editing?: Schedule;
+  date: string;
+  salesId?: string;
+  salesOptions?: User[];
+  defaultTime?: string;
+}) {
   const s = useAppState();
-  // 每次打開都會重新建立(呼叫端用 key 重新掛載),初始值直接取自要編輯的行程
   const [f, setF] = useState(() =>
     editing
-      ? { date: editing.date, time: editing.time, endTime: editing.endTime || '', customerId: editing.customerId, questionSetId: editing.questionSetId || '', purpose: editing.purpose || '', note: editing.note || '' }
-      : { date, time: '', endTime: '', customerId: '', questionSetId: '', purpose: '', note: '' },
+      ? { date: editing.date, time: editing.time, endTime: editing.endTime || '', salesId: editing.salesId, customerId: editing.customerId, questionSetId: editing.questionSetId || '', purpose: editing.purpose || '', note: editing.note || '' }
+      : { date, time: defaultTime || '', endTime: '', salesId: salesId || '', customerId: '', questionSetId: '', purpose: '', note: '' },
   );
-  const [pickCustomer, setPickCustomer] = useState(false);
-  const [pickSet, setPickSet] = useState(false);
+  const [pick, setPick] = useState<'' | 'customer' | 'set' | 'date' | 'time' | 'end' | 'sales'>('');
   const [err, setErr] = useState('');
 
   const customer = customerById(s, f.customerId);
   const set = setById(s, f.questionSetId);
+  const sales = userById(s, f.salesId);
 
   const save = () => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) return setErr('日期格式請用 2026-12-02');
-    const t = normTime(f.time);
-    if (!t) return setErr('請填開始時間,例如 09:30');
-    const e = f.endTime.trim() ? normTime(f.endTime) : undefined;
-    if (e === null) return setErr('結束時間格式請用 10:30');
-    if (e && e <= t) return setErr('結束時間要晚於開始時間');
+    if (salesOptions && !f.salesId) return setErr('請選擇業務');
+    if (!f.time) return setErr('請選擇開始時間');
+    if (f.endTime && f.endTime <= f.time) return setErr('結束時間要晚於開始時間');
     if (!f.customerId) return setErr('請選擇客戶');
     upsertSchedule({
       id: editing?.id,
       date: f.date,
-      time: t,
-      endTime: e || undefined,
-      salesId: editing?.salesId || salesId,
+      time: f.time,
+      endTime: f.endTime || undefined,
+      salesId: f.salesId,
       customerId: f.customerId,
       visitType: customerVisitType(s, f.customerId),
       questionSetId: f.questionSetId,
@@ -67,6 +79,7 @@ export function ScheduleSheet({ visible, onClose, editing, date, salesId }: { vi
     onClose();
   };
 
+  const down = <Image source={HOME_UI.chevron} style={styles.down} />;
   const quick = [
     { n: 0, label: '今天' },
     { n: 1, label: '明天' },
@@ -76,9 +89,11 @@ export function ScheduleSheet({ visible, onClose, editing, date, salesId }: { vi
   return (
     <>
       <Sheet
-        visible={visible && !pickCustomer && !pickSet}
+        visible={visible && !pick}
         onClose={onClose}
-        title={editing ? '編輯行程' : '新增行程'}
+        title={editing ? '編輯行程' : salesOptions ? '安排拜訪' : '新增行程'}
+        center
+        maxHeight="92%"
         footer={
           <Row gap={SP.md}>
             <Button title="取消" variant="secondary" onPress={onClose} style={{ flex: 1 }} />
@@ -86,37 +101,89 @@ export function ScheduleSheet({ visible, onClose, editing, date, salesId }: { vi
           </Row>
         }
       >
-        <Field label="日期" value={f.date} onChangeText={(t) => setF({ ...f, date: t })} placeholder="2026-12-02" autoCapitalize="none" />
-        <Row gap={6} style={{ marginTop: -SP.sm, marginBottom: SP.md, flexWrap: 'wrap' }}>
-          {quick.map((q) => (
-            <Chip key={q.n} label={q.label} tone="teal" selected={f.date === ymd(addDays(new Date(), q.n))} onPress={() => setF({ ...f, date: ymd(addDays(new Date(), q.n)) })} />
-          ))}
+        {salesOptions ? (
+          <>
+            <GlassFieldRow icon={CAL.icUser} label="業務" onPress={() => setPick('sales')} right={down}>
+              <Txt weight="800" color={sales ? C.text : C.text3} numberOfLines={1}>
+                {sales ? `${sales.name}${sales.team ? `(${sales.team})` : ''}` : '請選擇業務'}
+              </Txt>
+            </GlassFieldRow>
+            <View style={styles.gap} />
+          </>
+        ) : null}
+        <GlassFieldRow icon={CAL.icCalendar} label="日期" onPress={() => setPick('date')} right={<Image source={CAL.icCalT} style={{ width: 24, height: 24 }} />}>
+          <Txt size={T.h3} weight="800">
+            {fmtDate(f.date)}
+          </Txt>
+        </GlassFieldRow>
+        <Row gap={8} style={{ justifyContent: 'center', marginTop: 6, marginBottom: SP.md }}>
+          {quick.map((q) => {
+            const d = ymd(addDays(new Date(), q.n));
+            return <Chip key={q.n} label={q.label} tone="teal" selected={f.date === d} onPress={() => setF({ ...f, date: d })} />;
+          })}
         </Row>
-        <Row gap={SP.md}>
-          <Field label="開始時間" value={f.time} onChangeText={(t) => setF({ ...f, time: t })} placeholder="14:00" keyboardType="numbers-and-punctuation" style={{ flex: 1 }} />
-          <Field label="結束時間(可略過)" value={f.endTime} onChangeText={(t) => setF({ ...f, endTime: t })} placeholder="15:00" keyboardType="numbers-and-punctuation" style={{ flex: 1 }} />
+        <Row gap={SP.sm}>
+          <View style={{ flex: 1 }}>
+            <GlassFieldRow icon={CAL.icClock} label="開始" labelWidth={32} onPress={() => setPick('time')}>
+              <Txt size={T.body + 1} weight="800" color={f.time ? C.text : C.text3} numberOfLines={1}>
+                {f.time || '--:--'}
+              </Txt>
+            </GlassFieldRow>
+          </View>
+          <View style={{ flex: 1 }}>
+            <GlassFieldRow icon={CAL.icClock} label="結束" labelWidth={32} onPress={() => setPick('end')}>
+              <Txt size={f.endTime ? T.body + 1 : T.small} weight="800" color={f.endTime ? C.text : C.text3} numberOfLines={1}>
+                {f.endTime || '可略過'}
+              </Txt>
+            </GlassFieldRow>
+          </View>
         </Row>
-        <Txt size={T.small} color={C.text2} weight="600" style={{ marginBottom: 6 }}>
-          客戶
+        <View style={styles.gap} />
+        <GlassFieldRow icon={LIST.icPeople} label="客戶" onPress={() => setPick('customer')} right={down}>
+          <Txt weight="800" color={customer ? C.text : C.text3} numberOfLines={1}>
+            {customer?.name || '請選擇客戶'}
+          </Txt>
+        </GlassFieldRow>
+        <View style={styles.gap} />
+        <GlassFieldRow icon={CAL.icTarget} label="拜訪目的">
+          <TextInput value={f.purpose} onChangeText={(t) => setF({ ...f, purpose: t })} placeholder="例:醫療線擴線需求確認" placeholderTextColor={C.text3} style={styles.input} />
+        </GlassFieldRow>
+        <View style={styles.gap} />
+        <GlassFieldRow icon={RUI.layers} label="題組" onPress={() => setPick('set')} right={down}>
+          <Txt weight="800" color={set ? C.text : C.text3} numberOfLines={1}>
+            {set?.name || '選擇題組'}
+          </Txt>
+        </GlassFieldRow>
+        <Txt size={T.tiny + 1} color={C.text3} style={{ textAlign: 'right', marginTop: 2, marginBottom: SP.sm }}>
+          可略過
         </Txt>
-        <GlassSelect icon={LIST.icPeople} value={customer?.name} placeholder="請選擇客戶" onPress={() => setPickCustomer(true)} glow={false} />
-        <View style={{ height: SP.md }} />
-        <Field label="拜訪目的" value={f.purpose} onChangeText={(t) => setF({ ...f, purpose: t })} placeholder="例:醫療線擴線需求確認" />
-        <Txt size={T.small} color={C.text2} weight="600" style={{ marginBottom: 6 }}>
-          題組(可略過)
-        </Txt>
-        <GlassSelect icon={RUI.layers} value={set?.name} placeholder="選擇題組" onPress={() => setPickSet(true)} onClear={() => setF({ ...f, questionSetId: '' })} glow={false} />
-        <View style={{ height: SP.md }} />
-        <Field label="備註" value={f.note} onChangeText={(t) => setF({ ...f, note: t })} placeholder="例如:記得帶型錄" multiline />
+        <GlassFrame kind="row" padding={12}>
+          <Row gap={SP.sm}>
+            <Image source={CAL.icPencil} style={{ width: 22, height: 22 }} />
+            <View style={styles.sep} />
+            <Txt size={T.small} weight="700" color="#CFE0E4">
+              備註
+            </Txt>
+          </Row>
+          <TextInput
+            value={f.note}
+            onChangeText={(t) => setF({ ...f, note: t })}
+            placeholder="例如:記得帶型錄"
+            placeholderTextColor={C.text3}
+            multiline
+            style={styles.note}
+          />
+        </GlassFrame>
         {err ? (
-          <Txt size={T.small} color="#FF8A86" style={{ marginBottom: SP.sm }}>
+          <Txt size={T.small} color="#FF8A86" style={{ marginTop: SP.sm }}>
             {err}
           </Txt>
         ) : null}
-        {editing && editing.status !== 'cancelled' ? (
+        {editing && editing.status !== 'cancelled' && !salesOptions ? (
           <Button
             title="前往拜訪簡報・開始記錄"
             variant="secondary"
+            style={{ marginTop: SP.md }}
             onPress={() => {
               onClose();
               router.push({ pathname: '/customer/[id]/briefing', params: { id: editing.customerId, scheduleId: editing.id } });
@@ -124,19 +191,38 @@ export function ScheduleSheet({ visible, onClose, editing, date, salesId }: { vi
           />
         ) : null}
       </Sheet>
+
+      {pick === 'date' ? <DatePickerSheet visible value={f.date} onClose={() => setPick('')} onPick={(d) => setF({ ...f, date: d })} /> : null}
+      {pick === 'time' || pick === 'end' ? (
+        <TimePickerSheet
+          visible
+          title={pick === 'time' ? '開始時間' : '結束時間'}
+          value={pick === 'time' ? f.time || '09:00' : f.endTime || (f.time ? `${String(Math.min(23, Number(f.time.slice(0, 2)) + 1)).padStart(2, '0')}:${f.time.slice(3)}` : '10:00')}
+          allowClear={pick === 'end'}
+          onClose={() => setPick('')}
+          onPick={(t) => setF(pick === 'time' ? { ...f, time: t } : { ...f, endTime: t })}
+        />
+      ) : null}
       <CustomerPicker
-        visible={visible && pickCustomer}
+        visible={visible && pick === 'customer'}
         selectedId={f.customerId}
-        onClose={() => setPickCustomer(false)}
+        onClose={() => setPick('')}
         onPick={(c) => {
-          // 選了客戶:題組沒選的話,自動帶入建議題組(初次/複訪)
           const next = { ...f, customerId: c.id };
           if (!f.questionSetId) next.questionSetId = suggestedSetId(s, c.id, customerVisitType(s, c.id)) || '';
           setF(next);
-          setPickCustomer(false);
+          setPick('');
         }}
       />
-      <Sheet visible={visible && pickSet} onClose={() => setPickSet(false)} title="選擇題組">
+      <Sheet visible={visible && pick === 'set'} onClose={() => setPick('')} title="選擇題組" center>
+        <ListRow
+          title="不使用題組"
+          onPress={() => {
+            setF({ ...f, questionSetId: '' });
+            setPick('');
+          }}
+          right={!f.questionSetId ? <Chip label="已選" tone="teal" /> : undefined}
+        />
         {setsForCustomer(s, f.customerId).map((x) => (
           <ListRow
             key={x.id}
@@ -144,18 +230,48 @@ export function ScheduleSheet({ visible, onClose, editing, date, salesId }: { vi
             sub={`共 ${x.items.length} 題`}
             onPress={() => {
               setF({ ...f, questionSetId: x.id });
-              setPickSet(false);
+              setPick('');
             }}
             right={x.id === f.questionSetId ? <Chip label="已選" tone="teal" /> : undefined}
           />
         ))}
-        {!setsForCustomer(s, f.customerId).length ? (
-          <Txt color={C.text2} style={{ paddingVertical: SP.md }}>
-            目前沒有可用的題組。
-          </Txt>
-        ) : null}
       </Sheet>
+      {salesOptions ? (
+        <Sheet visible={visible && pick === 'sales'} onClose={() => setPick('')} title="選擇業務" center>
+          {salesOptions.map((u) => (
+            <ListRow
+              key={u.id}
+              title={u.name}
+              sub={u.team}
+              onPress={() => {
+                setF({ ...f, salesId: u.id });
+                setPick('');
+              }}
+              right={u.id === f.salesId ? <Chip label="已選" tone="teal" /> : undefined}
+            />
+          ))}
+        </Sheet>
+      ) : null}
     </>
   );
 }
 
+const styles = StyleSheet.create({
+  gap: { height: SP.md },
+  down: { width: 16, height: 16, transform: [{ rotate: '90deg' }] },
+  input: { color: C.text, fontSize: T.body, fontWeight: '700', paddingVertical: 6, outlineStyle: 'none' as never },
+  sep: { width: 1, height: 22, backgroundColor: 'rgba(0,229,255,0.35)' },
+  note: {
+    marginTop: SP.sm,
+    minHeight: 90,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(0,229,255,0.35)',
+    backgroundColor: 'rgba(3,20,26,0.6)',
+    padding: 12,
+    color: C.text,
+    fontSize: T.body,
+    textAlignVertical: 'top',
+    outlineStyle: 'none' as never,
+  },
+});

@@ -328,6 +328,29 @@ export function GlassSelect({
   );
 }
 
+/** 表單欄位膠囊(GPT 設計稿):圖示|欄位名稱 值/輸入框  右側箭頭或圖示 */
+export function GlassFieldRow({ icon, label, children, right, onPress, labelWidth = 66 }: { icon: ImageSourcePropType; label: string; children?: React.ReactNode; right?: React.ReactNode; onPress?: () => void; labelWidth?: number }) {
+  const body = (
+    <>
+      <Capsule l={LIST.fieldL} m={LIST.fieldM} r={LIST.fieldR} cap={FIELD_CAP} />
+      <Image source={icon} style={{ width: 22, height: 22, tintColor: '#E6F3F5' }} />
+      <View style={styles.inSep} />
+      <Txt size={T.small} weight="700" color="#CFE0E4" style={{ width: labelWidth }} numberOfLines={1}>
+        {label}
+      </Txt>
+      <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
+      {right}
+    </>
+  );
+  return onPress ? (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.field, { paddingRight: 18, opacity: pressed ? 0.85 : 1 }]}>
+      {body}
+    </Pressable>
+  ) : (
+    <View style={[styles.field, { paddingRight: 18 }]}>{body}</View>
+  );
+}
+
 export function GlassInput({
   icon,
   value,

@@ -232,3 +232,18 @@ export const ME = {
   megaphone: require('../assets/ui/me/ic_megaphone.png'),
   grid: require('../assets/ui/me/ic_grid.png'),
 };
+
+/** 管理後台左側選單(GPT 設計稿):7 個選單圖示、選中橘色光板(左/中/右三段)、登出 */
+export const ADMIN = {
+  home: require('../assets/ui/admin/home.png'),
+  customers: require('../assets/ui/admin/customers.png'),
+  questions: require('../assets/ui/admin/questions.png'),
+  schedule: require('../assets/ui/admin/schedule.png'),
+  visits: require('../assets/ui/admin/visits.png'),
+  usage: require('../assets/ui/admin/usage.png'),
+  settings: require('../assets/ui/admin/settings.png'),
+  logout: require('../assets/ui/admin/logout.png'),
+  activeL: require('../assets/ui/admin/active_l.png'),
+  activeM: require('../assets/ui/admin/active_m.png'),
+  activeR: require('../assets/ui/admin/active_r.png'),
+};

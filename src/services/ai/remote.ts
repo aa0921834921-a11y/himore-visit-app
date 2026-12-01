@@ -1,5 +1,4 @@
 import { attachmentTask } from "./models";
-import { normalizeProfileUpdates } from "../../store/options";
 import { Platform } from "react-native";
 import { getState } from "../../store/store";
 import { truncate, uid } from "../../lib/util";
@@ -25,7 +24,7 @@ import type {
   Segment,
 } from "../../types";
 import type { AiService, AnalyzeInput, TranscribeInput } from "./types";
-import { GENERAL_NOTES, machinesText } from "../../store/options";
+import { GENERAL_NOTES, machinesText, normalizeProfileUpdates } from "../../store/options";
 
 // 本機 AI 伺服器(local-ai-server/server.py):
 //   語音轉文字 Breeze ASR、照片/檔案抽字、Ollama 開源語言模型分析。

@@ -1,8 +1,9 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
+import { Image, Pressable, ScrollView, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { C, R, SP, T } from '../theme';
-import type { IconName } from '../assets';
-import { Icon, IconButton, Txt } from './ui';
+import { HOME_UI, RUI, type IconName } from '../assets';
+import { GlassFrame } from './GlassFrame';
+import { Icon, Txt } from './ui';
 import { goBack } from '../lib/nav';
 
 export function useWide() {
@@ -226,7 +227,9 @@ export function StatCard({ label, value, sub, tone = 'teal', style }: { label: s
   const color = tone === 'orange' ? C.orange : tone === 'yellow' ? C.yellow : tone === 'red' ? '#FF6B66' : C.teal;
   return (
     <View style={[styles.stat, style]}>
-      <Txt size={T.small} color={C.text2}>
+      {/* GPT 小卡片玻璃框 */}
+      <GlassFrame kind="mini" padding={14} style={{ flex: 1 }}>
+      <Txt size={T.small} weight="700" color={C.text2}>
         {label}
       </Txt>
       <Txt size={28} weight="800" color={color} style={{ marginTop: 4 }}>
@@ -237,6 +240,7 @@ export function StatCard({ label, value, sub, tone = 'teal', style }: { label: s
           {sub}
         </Txt>
       ) : null}
+      </GlassFrame>
     </View>
   );
 }
@@ -266,8 +270,13 @@ export function PageTitle({ title, right, backTo }: { title: string; right?: Rea
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SP.lg, flexWrap: 'wrap', gap: SP.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
-        {backTo ? <IconButton name="back" label="返回" onPress={() => goBack(backTo)} /> : null}
-        <Txt size={T.h1} weight="700">
+        {backTo ? (
+          <Pressable onPress={() => goBack(backTo)} accessibilityRole="button" accessibilityLabel="返回" hitSlop={8} style={{ marginRight: 6 }}>
+            {({ pressed }) => <Image source={RUI.back} style={{ width: 38, height: 38, opacity: pressed ? 0.7 : 1 }} />}
+          </Pressable>
+        ) : null}
+        <Image source={HOME_UI.titleBar} style={{ width: 6, height: 28, marginRight: 6 }} />
+        <Txt size={T.h1} weight="800">
           {title}
         </Txt>
       </View>
@@ -278,7 +287,7 @@ export function PageTitle({ title, right, backTo }: { title: string; right?: Rea
 
 export function Panel({ children, style, title, right }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; title?: string; right?: React.ReactNode }) {
   return (
-    <View style={[styles.panel, style]}>
+    <GlassFrame kind="row" padding={14} style={[{ marginBottom: SP.lg + 10, marginTop: 6 }, style]}>
       {title ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SP.md }}>
           <Txt size={T.h3} weight="700">
@@ -288,7 +297,7 @@ export function Panel({ children, style, title, right }: { children: React.React
         </View>
       ) : null}
       {children}
-    </View>
+    </GlassFrame>
   );
 }
 
@@ -324,7 +333,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', backgroundColor: C.surface2, borderBottomWidth: 1, borderBottomColor: C.metal },
   row: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#3C4D55', minHeight: 46, alignItems: 'center' },
   cell: { paddingHorizontal: SP.md, paddingVertical: 10, justifyContent: 'center' },
-  stat: { flex: 1, minWidth: 150, borderWidth: 1, borderColor: C.line, borderRadius: R.lg, padding: SP.lg, backgroundColor: 'rgba(9,33,43,0.92)' },
+  stat: { flex: 1, minWidth: 150, paddingVertical: 9, paddingHorizontal: 9 },
   pageBtn: { minWidth: 34, height: 34, borderRadius: 9, borderWidth: 1, borderColor: C.metal, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(7,27,37,0.95)', paddingHorizontal: 8 },
   pageOn: { backgroundColor: C.teal, borderColor: C.teal },
   panel: { borderWidth: 1, borderColor: C.line, borderRadius: R.lg, padding: SP.lg, backgroundColor: 'rgba(9,33,43,0.85)', marginBottom: SP.lg },

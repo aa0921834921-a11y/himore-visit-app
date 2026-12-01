@@ -2,6 +2,7 @@ import { Asset } from 'expo-asset';
 import { Image as XImage } from 'expo-image';
 import { Platform } from 'react-native';
 import * as A from '../assets';
+import { warmImageCache } from './webImageCache';
 
 /**
  * App 一打開(開場動畫播放的同時)就把所有介面圖片先載入並解碼好,
@@ -22,14 +23,18 @@ export function preloadUiImages() {
   Object.values(A).forEach((v) => collect(v, set));
   // 只取圖片模組(比例等數字不是圖片,會被略過)
   const assets: Asset[] = [];
+  const ids: number[] = [];
   for (const x of set) {
     if (typeof x !== 'number' || !Number.isInteger(x)) continue;
+    ids.push(x);
     try {
       assets.push(Asset.fromModule(x));
     } catch {
       // 不是圖片模組
     }
   }
+  // 網頁版:登記進 <Image> 的已載入清單,頁面出現時圖片跟文字同時顯示
+  if (Platform.OS === 'web') warmImageCache(ids);
   Promise.all(assets.map((a) => a.downloadAsync().catch(() => a)))
     .then(() => {
       // 網頁版:下載後再讓瀏覽器先解碼,第一次顯示時就不用等

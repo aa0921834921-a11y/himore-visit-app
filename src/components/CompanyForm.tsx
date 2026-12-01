@@ -7,7 +7,7 @@ import { useAppState } from '../store/store';
 import { salesUsers } from '../store/selectors';
 import { AUTOMATION_LEVELS, OPTION_META, groupBrands, optionsOf } from '../store/options';
 import { addCustomer, updateCustomer } from '../store/actions';
-import { uid } from '../lib/util';
+import { uid, normalizePhone } from '../lib/util';
 import type { AutomationLevel, Customer, Machine, OptionKey } from '../types';
 
 /**
@@ -229,7 +229,7 @@ function Inner({
     (v: Form[K]) =>
       setF((x) => ({ ...x, [k]: v }));
   const taxBad = !!f.taxId.trim() && !/^\d{8}$/.test(f.taxId.trim());
-  const phoneBad = !!f.phone.trim() && !/^[\d()\-+#\s]{6,}$/.test(f.phone.trim());
+  const phoneBad = !!f.phone.trim() && !/^[\d()\-+#\s]{6,}$/.test(normalizePhone(f.phone));
   const opt = (k: OptionKey) => optionsOf(s, k);
 
   const save = () => {
@@ -237,7 +237,7 @@ function Inner({
       name: f.name.trim(),
       taxId: f.taxId.trim() || undefined,
       principal: f.principal.trim() || undefined,
-      phone: f.phone.trim() || undefined,
+      phone: normalizePhone(f.phone) || undefined,
       addr:
         f.city || f.district || f.street
           ? {
@@ -300,7 +300,7 @@ function Inner({
           <Field label="公司負責人" value={f.principal} onChangeText={set('principal')} />
         </View>
         <View style={{ flex: 1 }}>
-          <Field label="公司電話" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="03-3811613" hint="格式:區碼-電話號碼" error={phoneBad ? '電話格式不正確' : undefined} />
+          <Field label="公司電話" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="02-27883232#1516" hint="格式:區碼-號碼#分機(輸入「轉」「分機」會自動轉換)" error={phoneBad ? '電話格式不正確' : undefined} />
         </View>
       </Row>
       <Txt size={T.small} weight="600" color={C.text2} style={{ marginBottom: 6 }}>

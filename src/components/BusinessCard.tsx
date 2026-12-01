@@ -267,6 +267,11 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
               ) : null}
             </Card>
           ) : null}
+          {lk.status === 'idle' ? (
+            <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.sm }}>
+              {res.demo || !serverConfig() ? '連上 AI 伺服器後,會自動依公司名稱上網查詢統編、負責人、產業等資料。' : !res.customer.name ? '沒有讀到公司名稱,無法上網查詢公司資料。' : ''}
+            </Txt>
+          ) : null}
           {res.contact ? (
             <Card style={{ marginTop: SP.sm }}>
               <Txt size={T.small} weight="700" color={C.teal} style={{ marginBottom: 4 }}>

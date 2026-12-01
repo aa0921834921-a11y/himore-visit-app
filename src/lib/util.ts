@@ -145,3 +145,24 @@ export function daysAgo(iso?: string): number | null {
   const b = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
   return Math.max(0, Math.round((b - a) / 86400000));
 }
+
+/**
+ * 電話統一格式:區碼-號碼#分機(例:02-27883232#1516、03-4780200#8307);手機 0912-345-678
+ * 接受名片上常見寫法:「03-478-0200 轉 8307」「(02)2788-3232 分機 1516」「02 2788 3232 ext.1516」
+ */
+export function normalizePhone(input?: string): string {
+  const raw = (input || '').trim();
+  if (!raw) return '';
+  const m = raw.match(/^(.*?)(?:\s*(?:轉|分機|ext\.?|EXT\.?|Ext\.?|x|#)\s*(\d{1,6}))\s*$/);
+  const main = (m ? m[1] : raw).replace(/^\+886\s*-?\s*/, '0').replace(/[^\d]/g, '');
+  const ext = m ? m[2] : '';
+  if (!main) return raw;
+  let out = main;
+  if (/^09\d{8}$/.test(main)) out = `${main.slice(0, 4)}-${main.slice(4, 7)}-${main.slice(7)}`;
+  else if (main.startsWith('0')) {
+    // 台灣區碼:02、03、04…;037、049、089、082 是三碼;0826、0836 是四碼
+    const area = /^08(26|36)/.test(main) ? 4 : /^0(37|49|89|82)/.test(main) ? 3 : 2;
+    out = `${main.slice(0, area)}-${main.slice(area)}`;
+  }
+  return ext ? `${out}#${ext}` : out;
+}

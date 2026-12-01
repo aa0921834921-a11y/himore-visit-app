@@ -1,3 +1,4 @@
+import { normalizePhone } from '../lib/util';
 import { remoteReadCard, serverConfig, type CardResult } from './ai/remote';
 import { getState } from '../store/store';
 import type { Customer } from '../types';
@@ -40,12 +41,12 @@ export async function readBusinessCard(uri: string, name: string, mime: string, 
   }
   const s = getState();
   const company = (r.company_name || '').trim();
-  const phone = (r.company_phone || '').trim();
+  const phone = normalizePhone(r.company_phone); // 「03-478-0200 轉 8307」→「03-4780200#8307」
   const duplicates = s.customers.filter(
     (c) => (company && norm(c.name) && norm(c.name) === norm(company)) || (r.tax_id && c.taxId === r.tax_id) || (phone && c.phone && c.phone.replace(/\D/g, '') === phone.replace(/\D/g, '')),
   );
   const contact = r.contact_name?.trim()
-    ? { name: r.contact_name.trim(), title: r.title?.trim() || undefined, department: r.department?.trim() || undefined, phone: (r.mobile || '').trim() || undefined, email: r.email?.trim() || undefined }
+    ? { name: r.contact_name.trim(), title: r.title?.trim() || undefined, department: r.department?.trim() || undefined, phone: normalizePhone(r.mobile) || undefined, email: r.email?.trim() || undefined }
     : undefined;
   return {
     demo,

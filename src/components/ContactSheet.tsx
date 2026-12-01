@@ -1,3 +1,4 @@
+import { normalizePhone } from '../lib/util';
 import { Capsule3 } from './GlassFrame';
 import { LIST } from '../assets';
 import React, { useState } from 'react';
@@ -35,7 +36,7 @@ function Inner({ customerId, contact, onClose }: { customerId: string; contact?:
     name: f.name.trim(),
     title: f.title?.trim() || undefined,
     department: f.department?.trim() || undefined,
-    phone: f.phone?.trim() || undefined,
+    phone: normalizePhone(f.phone) || undefined,
     email: f.email?.trim() || undefined,
     decisionRole: f.decisionRole || undefined,
     note: f.note?.trim() || undefined,

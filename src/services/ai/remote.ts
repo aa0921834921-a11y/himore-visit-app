@@ -1,4 +1,5 @@
 import { attachmentTask } from "./models";
+import { normalizeProfileUpdates } from "../../store/options";
 import { Platform } from "react-native";
 import { getState } from "../../store/store";
 import { truncate, uid } from "../../lib/util";
@@ -289,7 +290,7 @@ interface RawResult {
 }
 
 const CAT_KEYS: CategoryKey[] = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'];
-const FIELDS = ['principal', 'phone', 'address', 'website', 'customerTypes', 'industries', 'products', 'markets', 'employeeScale', 'machine', 'automationLevel', 'automationProcess', 'contact'];
+const FIELDS = ['principal', 'phone', 'address', 'website', 'customerTypes', 'industries', 'products', 'employeeScale', 'machine', 'automationLevel', 'automationProcess', 'contact'];
 const statusOf = (x?: string): InfoStatus => (x === 'possible' || x === 'pending' ? x : 'explicit');
 
 /** 給模型參考的客戶檔案現況(避免重複建議) */
@@ -298,6 +299,8 @@ function profileText(c?: Customer): string {
   const parts = [
     c.machines?.length ? `射出機:${machinesText(c)}` : '',
     c.products?.length ? `射出產品:${c.products.join('、')}` : '',
+    c.industries?.length ? `所屬產業:${c.industries.join('、')}` : '',
+    c.customerTypes?.length ? `客戶類型:${c.customerTypes.join('、')}` : '',
     c.automation?.processes?.length ? `已自動化製程:${c.automation.processes.join('、')}` : '',
     c.automation?.level ? `自動化程度:${c.automation.level}` : '',
     c.contacts.length ? `聯絡人:${c.contacts.map((x) => x.name).join('、')}` : '',
@@ -551,7 +554,8 @@ export function createRemoteAi(): AiService {
         categories,
         visitKind,
         generalNotes: visitKind === 'general' ? (raw.general_notes || []).filter((x) => GENERAL_NOTES.includes(x)) : [],
-        profileUpdates: (raw.profile_updates || [])
+        // 產業、客戶類型換成哈鏌正式分類(A–X 代碼、10 類)
+        profileUpdates: normalizeProfileUpdates((raw.profile_updates || [])
           .filter((u) => FIELDS.includes(u.field) && (u.value?.trim() || u.contact_name))
           .slice(0, 12)
           .map(
@@ -568,7 +572,7 @@ export function createRemoteAi(): AiService {
               sourceSegmentIds: ids(u.segment_ids),
               decision: 'pending',
             }),
-          ),
+          ), customer),
         facts: extractFacts(sents),
         uncertainties: extractUncertainties(sents, input.segments),
         prefs: (raw.prefs || [])

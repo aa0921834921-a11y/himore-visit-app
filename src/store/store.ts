@@ -59,8 +59,26 @@ function pruneOldDemo(st: AppState): AppState {
   };
 }
 
+/** 第 3 版:客戶類型、所屬產業、射出機廠牌換成哈鏌正式清單(舊的暫定清單直接替換) */
+function applyRev3(st: AppState): AppState {
+  if ((st.seedRev || 1) >= 3) return st;
+  const options = { ...(st.settings.options || {}) };
+  delete options.customerTypes;
+  delete options.machineBrands;
+  return {
+    ...st,
+    settings: { ...st.settings, industryOptions: undefined, options },
+    customers: st.customers.map((c) =>
+      c.id === 'c_hs' && (c.customerTypes || []).includes('直接客戶')
+        ? { ...c, customerTypes: ['終端用戶-射出成型廠'], industries: ['O-家電、家庭用品'] }
+        : c,
+    ),
+    seedRev: 3,
+  };
+}
+
 function upgrade(input: AppState): AppState {
-  const st = pruneOldDemo(input);
+  const st = applyRev3(pruneOldDemo(input));
   const seed = buildSeed();
   const qIds = new Set(st.questions.map((q) => q.id));
   const questions = [...st.questions, ...seed.questions.filter((q) => !qIds.has(q.id))].map((q) => {

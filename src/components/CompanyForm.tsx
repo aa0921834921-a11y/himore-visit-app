@@ -5,7 +5,7 @@ import { Sheet } from './Sheet';
 import { C, R, SP, T } from '../theme';
 import { useAppState } from '../store/store';
 import { salesUsers } from '../store/selectors';
-import { AUTOMATION_LEVELS, OPTION_META, optionsOf } from '../store/options';
+import { AUTOMATION_LEVELS, OPTION_META, groupBrands, optionsOf } from '../store/options';
 import { addCustomer, updateCustomer } from '../store/actions';
 import { uid } from '../lib/util';
 import type { AutomationLevel, Customer, Machine, OptionKey } from '../types';
@@ -223,6 +223,7 @@ function Inner({
 }) {
   const s = useAppState();
   const [f, setF] = useState<Form>(() => toForm(customer || initial, initial?.ownerId || salesUsers(s)[0]?.id || ''));
+  const [productsText, setProductsText] = useState(() => (f.products || []).join('、'));
   const set =
     <K extends keyof Form>(k: K) =>
     (v: Form[K]) =>
@@ -322,10 +323,7 @@ function Inner({
           <ChipSelect label="客戶狀態" options={optionsOf(s, 'categories')} value={f.category} onChange={set('category')} single />
           <ChipSelect label="客戶類型" options={opt('customerTypes')} value={f.customerTypes} onChange={set('customerTypes')} />
           <ChipSelect label="所屬產業" hint="可複選" options={optionsOf(s, 'industries')} value={f.industries} onChange={set('industries')} allowCustom />
-          <ChipSelect label="射出產品" hint="可複選" options={opt('products')} value={f.products} onChange={set('products')} allowCustom />
           <ChipSelect label={OPTION_META.identities.label} options={opt('identities')} value={f.identities} onChange={set('identities')} />
-          <ChipSelect label={OPTION_META.moldInjection.label} options={opt('moldInjection')} value={f.moldInjection} onChange={set('moldInjection')} />
-          <ChipSelect label="產品應用市場" options={opt('markets')} value={f.markets} onChange={set('markets')} allowCustom />
           <ChipSelect label="員工規模" options={opt('employeeScales')} value={f.employeeScale} onChange={set('employeeScale')} single />
           {canEditOwner ? (
             <ChipSelect
@@ -338,6 +336,17 @@ function Inner({
           ) : null}
         </View>
       </View>
+      {/* 射出產品品項太多,不適合下拉選單,改成自行輸入(多個用頓號分隔) */}
+      <Field
+        label="射出產品"
+        value={productsText}
+        onChangeText={(t) => {
+          setProductsText(t);
+          set('products')(t.split(/[、,,;;\n]/).map((x) => x.trim()).filter(Boolean));
+        }}
+        placeholder="例:家電外殼、汽車車燈、醫療針筒"
+        hint="多個產品用頓號「、」分隔"
+      />
       <Field label="評估系列" value={f.evaluatingSeries} onChangeText={set('evaluatingSeries')} placeholder="例:GT 系列" />
 
       <Section no="03" title="工廠資訊" />
@@ -352,11 +361,20 @@ function Inner({
             </Txt>
             <IconButton name="trash" size={16} color={C.text3} label="刪除" onPress={() => set('machines')(f.machines.filter((x) => x.id !== m.id))} />
           </Row>
-          <Row style={{ flexWrap: 'wrap', marginBottom: SP.sm }} gap={6}>
-            {opt('machineBrands').map((b) => (
-              <Chip key={b} label={b} tone={m.brand === b ? 'orange' : 'gray'} onPress={() => setMachine(m.id, { brand: m.brand === b ? undefined : b })} />
-            ))}
-          </Row>
+          {/* 廠牌依台系/日系/歐系/陸系分組 */}
+          {groupBrands(opt('machineBrands')).map((g) => (
+            <View key={g.title} style={{ marginBottom: 6 }}>
+              <Txt size={T.tiny + 1} weight="700" color={C.text2} style={{ marginBottom: 4 }}>
+                {g.title}
+              </Txt>
+              <Row style={{ flexWrap: 'wrap' }} gap={6}>
+                {g.brands.map((b) => (
+                  <Chip key={b} label={b} tone={m.brand === b ? 'orange' : 'gray'} onPress={() => setMachine(m.id, { brand: m.brand === b ? undefined : b })} />
+                ))}
+              </Row>
+            </View>
+          ))}
+          <View style={{ height: SP.xs }} />
           <Row gap={SP.sm}>
             <View style={{ flex: 1.3 }}>
               <Field label="廠牌" value={m.brand || ''} onChangeText={(t) => setMachine(m.id, { brand: t || undefined })} style={{ marginBottom: 0 }} />

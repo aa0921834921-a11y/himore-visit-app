@@ -17,7 +17,8 @@ export const DEFAULT_SETTINGS: Settings = {
   simulateFailureNext: false,
   notifyEnabled: true,
   uploadOnWifiOnly: false,
-  industryOptions: ['塑膠射出成型', '精密射出', '汽車零件', '家電零件', '3C 電子', '醫療器材', '包裝容器', '模具製造', '其他'],
+  // 所屬產業:實際清單在 options.ts 的 INDUSTRIES(哈鏌正式分類);這裡不設,沿用預設
+
   customerCategories: ['潛在客戶', '新客戶', '既有客戶', '重點客戶', '經銷商'],
   integration: { enabled: false, kind: 'webhook', name: 'ERP / CRM(待決定)', url: '', authHeader: '', trigger: 'on_review' },
 };
@@ -57,8 +58,8 @@ export function buildSeed(): AppState {
       phone: '04-2350-1234',
       addr: { city: '台中市', district: '西屯區', street: '工業區三十六路 12 號' },
       website: 'https://www.hs-plastic.example',
-      customerTypes: ['直接客戶'],
-      industries: ['塑膠射出成型', '家電零件'],
+      customerTypes: ['終端用戶-射出成型廠'],
+      industries: ['O-家電、家庭用品'],
       products: ['家電零件'],
       identities: ['代工廠(OEM/ODM)'],
       moldInjection: ['模具外包', '自行射出'],
@@ -249,6 +250,6 @@ export function buildSeed(): AppState {
     audit: [],
     settings: { ...DEFAULT_SETTINGS },
     lastSyncAt: now.toISOString(),
-    seedRev: 2,
+    seedRev: 3,
   };
 }

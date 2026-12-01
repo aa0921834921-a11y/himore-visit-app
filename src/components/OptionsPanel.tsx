@@ -43,7 +43,7 @@ function OptionList({ title, hint, items, onChange, placeholder }: { title: stri
 /** 客戶資料選項:哈鏌提供正式清單前先用暫定值,主管可在這裡增刪 */
 export function CustomerOptionsPanel() {
   const s = useAppState();
-  const keys: (OptionKey | 'industries' | 'categories')[] = ['industries', 'customerTypes', 'products', 'categories', 'identities', 'moldInjection', 'markets', 'employeeScales', 'contactRoles', 'machineBrands', 'automationProcesses'];
+  const keys: (OptionKey | 'industries' | 'categories')[] = ['industries', 'customerTypes', 'products', 'categories', 'identities', 'employeeScales', 'contactRoles', 'machineBrands', 'automationProcesses'];
   const change = (k: OptionKey | 'industries' | 'categories', x: string[]) => {
     if (k === 'industries') updateSettings({ industryOptions: x });
     else if (k === 'categories') updateSettings({ customerCategories: x });
@@ -52,7 +52,7 @@ export function CustomerOptionsPanel() {
   return (
     <Panel title="客戶資料選項">
       <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.md }}>
-        客戶檔案與聯絡人表單的下拉選項。移除選項不會影響已填寫的客戶;所屬產業清單請依哈鏌正式分類替換。
+        客戶檔案與聯絡人表單的下拉選項。移除選項不會影響已填寫的客戶;客戶類型、所屬產業、射出機廠牌已套用哈鏌正式分類。
       </Txt>
       {keys.map((k) => (
         <OptionList key={k} title={OPTION_META[k].label} hint={OPTION_META[k].hint} items={optionsOf(s, k)} onChange={(x) => change(k, x)} placeholder={`新增${OPTION_META[k].label}`} />

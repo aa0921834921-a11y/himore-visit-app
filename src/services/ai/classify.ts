@@ -1,3 +1,4 @@
+import { toCustomerType, toIndustry } from '../../store/options';
 import type { AnswerItem, CategoryItem, CategoryKey, Customer, ProfileUpdate, Question, Segment, VisitKind } from '../../types';
 import { truncate, uid } from '../../lib/util';
 import type { Sentence } from './mock';
@@ -6,7 +7,7 @@ import type { Sentence } from './mock';
 // 正式 AI(本機伺服器)由語言模型判斷;這裡讓沒有伺服器時也能完整示範流程。
 
 const HEDGE = /大概|大約|可能|好像|應該|也許|不確定|左右|考慮/;
-const BRAND = /(海天|震雄|住友|FANUC|發那科|日精|東芝|ENGEL|恩格爾|阿博格|ARBURG|全立發|富強鑫|克勞斯|KraussMaffei)/i;
+const BRAND = /(海天|震雄|住友|FANUC|發那科|日精|日鋼|東芝|TOYO|有信|ENGEL|恩格爾|阿博格|ARBURG|蘇比克|全立發|富強鑫|台中精機|百塑|超群|琮偉|樺欽|鏈發|克勞斯|KraussMaffei)/i;
 const SURNAME = '王李張劉陳楊黃趙吳周徐孫馬朱胡郭何高林羅鄭梁謝宋唐許韓馮鄧曹彭曾蕭田董袁潘蔡蔣余杜葉程蘇魏呂丁任沈姚盧姜崔鍾譚陸汪范金石廖賈夏韋方白鄒孟熊秦邱江尹薛段雷侯龍史陶黎賀顧毛郝龔邵萬錢嚴武戴莫孔向湯';
 const PERSON = new RegExp(`([${SURNAME}])(總經理|董事長|副總|經理|副理|協理|廠長|主任|課長|處長|組長|老闆|工程師)`, 'g');
 const DATE = /(下週[一二三四五六日天]?前?|下個月|月底前?|年底前?|明年(?:Q[1-4]|上半年|下半年)?|下半年|上半年|\d{1,2}\s*月(?:底|前|初|中)?|\d{1,2}\/\d{1,2})/;
@@ -142,6 +143,16 @@ export function extractProfileUpdates(sents: Sentence[], customer?: Customer): P
       PRODUCT_WORDS.forEach(([re, v]) => {
         if (re.test(t) && !(customer?.products || []).includes(v)) add({ field: 'products', value: v, status: status(t), sourceSegmentIds: [s.segId] });
       });
+    }
+    // 所屬產業(哈鏌 A–X 代碼):由客戶生產的產品推得
+    if (/做|生產|產品|零件|主要|產業/.test(t)) {
+      const ind = toIndustry(t);
+      if (ind && !(customer?.industries || []).includes(ind)) add({ field: 'industries', value: ind, status: status(t), sourceSegmentIds: [s.segId] });
+    }
+    // 客戶類型(哈鏌 10 類):只在明確說明公司性質時判斷
+    if (/我們是|本身是|公司是|屬於|做.*的(廠|公司)/.test(t)) {
+      const ct = toCustomerType(t);
+      if (ct && !(customer?.customerTypes || []).includes(ct)) add({ field: 'customerTypes', value: ct, status: status(t), sourceSegmentIds: [s.segId] });
     }
     // 已自動化製程
     t.split(/[,,、]/).forEach((clause) => {

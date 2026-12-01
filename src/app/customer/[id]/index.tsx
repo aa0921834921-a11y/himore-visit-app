@@ -318,8 +318,6 @@ function Company({ c, canEdit, onEdit }: { c: Customer; canEdit: boolean; onEdit
         {kv('所屬產業', industriesOf(c).join('、'), srcLine('industries'))}
         {kv('射出產品', c.products?.join('、'), srcLine('products'))}
         {kv('客戶身分', c.identities?.join('、'))}
-        {kv('模具與射出', c.moldInjection?.join('、'))}
-        {kv('產品應用市場', c.markets?.join('、'), srcLine('markets'))}
         {kv('負責業務', userById(s, c.ownerId)?.name)}
         {kv('員工規模', c.employeeScale, srcLine('employeeScale'))}
         {kv('評估系列', c.evaluatingSeries)}

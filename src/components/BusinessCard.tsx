@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Image, View } from 'react-native';
 import { Loader } from './Loader';
 import * as ImagePicker from 'expo-image-picker';
-import { Button, Card, KeyValue, Notice, Row, Txt } from './ui';
+import { Button, Card, Checkbox, KeyValue, ListRow, Notice, Row, Txt } from './ui';
 import { Sheet } from './Sheet';
 import { alertDialog } from './Dialog';
 import { CompanyForm } from './CompanyForm';
@@ -12,6 +12,31 @@ import { addContact } from '../store/actions';
 import { addressOf } from '../store/options';
 import { readBusinessCard, type CardPrefill } from '../services/card';
 import type { Customer } from '../types';
+import { remoteCompanyLookup, serverConfig, type CompanyLookupResult } from '../services/ai/remote';
+
+type LookupRow = { key: string; label: string; value: string; source: '商工登記' | '官網' | 'AI 建議'; on: boolean; note?: string; apply: (c: Partial<Customer> & { name: string }) => Partial<Customer> & { name: string } };
+
+/** 把查到的資料整理成可勾選的欄位;名片上已經有的欄位預設不勾(以名片為準),名片沒有的預設勾選 */
+function lookupRows(r: CompanyLookupResult, card: Partial<Customer>): LookupRow[] {
+  const rows: LookupRow[] = [];
+  const g = r.registry;
+  if (g) {
+    if (g.name && g.name !== card.name) rows.push({ key: 'name', label: '公司登記名稱', value: g.name, source: '商工登記', on: false, note: `名片:${card.name || '—'}`, apply: (c) => ({ ...c, name: g.name }) });
+    if (g.tax_id) rows.push({ key: 'taxId', label: '統一編號', value: g.tax_id, source: '商工登記', on: !card.taxId || card.taxId === g.tax_id, note: card.taxId && card.taxId !== g.tax_id ? `名片:${card.taxId}` : undefined, apply: (c) => ({ ...c, taxId: g.tax_id }) });
+    if (g.responsible) rows.push({ key: 'principal', label: '負責人', value: g.responsible, source: '商工登記', on: !card.principal, apply: (c) => ({ ...c, principal: g.responsible }) });
+    if (g.address) {
+      const hasCardAddr = !!(card.addr?.city || card.addr?.street);
+      rows.push({ key: 'addr', label: '登記地址', value: g.address, source: '商工登記', on: !hasCardAddr, note: hasCardAddr ? '名片已有地址(可能是工廠地址),預設以名片為準' : undefined, apply: (c) => ({ ...c, addr: g.addr ? { city: g.addr.city || undefined, district: g.addr.district || undefined, street: g.addr.street || undefined } : c.addr }) });
+    }
+  }
+  if (r.website && r.website_ok && !card.website) rows.push({ key: 'website', label: '網址', value: r.website, source: '官網', on: true, apply: (c) => ({ ...c, website: r.website }) });
+  const sg = r.suggest || {};
+  if (sg.customer_types?.length) rows.push({ key: 'types', label: '客戶類型', value: sg.customer_types.join('、'), source: 'AI 建議', on: true, apply: (c) => ({ ...c, customerTypes: sg.customer_types }) });
+  if (sg.industries?.length) rows.push({ key: 'industries', label: '所屬產業', value: sg.industries.join('、'), source: 'AI 建議', on: true, apply: (c) => ({ ...c, industries: sg.industries }) });
+  if (sg.products?.length) rows.push({ key: 'products', label: '射出產品', value: sg.products.join('、'), source: 'AI 建議', on: true, apply: (c) => ({ ...c, products: sg.products }) });
+  if (sg.employee_scale) rows.push({ key: 'scale', label: '員工規模', value: sg.employee_scale, source: 'AI 建議', on: true, apply: (c) => ({ ...c, employeeScale: sg.employee_scale }) });
+  return rows;
+}
 
 /**
  * 拍名片建立客戶:拍照或選照片 → AI 讀出公司與聯絡人 → 檢查是否已有這家客戶 → 預填表單,業務確認後建立。
@@ -21,12 +46,42 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
   const [photo, setPhoto] = useState<string | null>(null);
   const [progress, setProgress] = useState('');
   const [res, setRes] = useState<CardPrefill | null>(null);
+  // 上網查公司資料(經濟部商工登記+官網+AI 建議)
+  const [lk, setLk] = useState<{ status: 'idle' | 'loading' | 'done' | 'error'; progress?: string; data?: CompanyLookupResult; error?: string }>({ status: 'idle' });
+  const [off, setOff] = useState<Record<string, boolean>>({}); // 使用者改過勾選:key → 是否勾選
+  const rows = useMemo(() => (lk.data && res ? lookupRows(lk.data, res.customer) : []), [lk.data, res]);
+  const isOn = (r: LookupRow) => off[r.key] ?? r.on;
+
+  const runLookup = async (cardRes: CardPrefill, taxId?: string) => {
+    if (!serverConfig() || cardRes.demo || !cardRes.customer.name) return;
+    setLk({ status: 'loading', progress: '準備查詢' });
+    setOff({});
+    try {
+      const data = await remoteCompanyLookup(
+        { name: cardRes.customer.name, tax_id: taxId || cardRes.customer.taxId, website: cardRes.customer.website, email: cardRes.contact?.email, raw: cardRes.raw },
+        (m) => setLk((x) => ({ ...x, progress: m })),
+      );
+      setLk({ status: 'done', data });
+    } catch (e) {
+      setLk({ status: 'error', error: e instanceof Error ? e.message : '查詢失敗' });
+    }
+  };
+
+  /** 建立客戶時:名片資料+勾選採用的查詢結果 */
+  const merged = () => {
+    if (!res) return null;
+    let c = { ...res.customer };
+    rows.filter(isOn).forEach((r) => (c = r.apply(c)));
+    return c;
+  };
 
   const reset = () => {
     setStep('choose');
     setPhoto(null);
     setRes(null);
     setProgress('');
+    setLk({ status: 'idle' });
+    setOff({});
   };
   const close = () => {
     reset();
@@ -51,6 +106,7 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
       const out = await readBusinessCard(a.uri, a.fileName || 'card.jpg', a.mimeType || 'image/jpeg', setProgress);
       setRes(out);
       setStep('result');
+      runLookup(out); // 背景上網查公司資料,不影響業務先看名片結果
     } catch (e) {
       setStep('choose');
       alertDialog('名片辨識失敗', e instanceof Error ? e.message : '請重新拍攝,名片置中、光線充足、避免反光。');
@@ -63,7 +119,7 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
       <CompanyForm
         visible
         title="確認並建立客戶"
-        initial={res.customer}
+        initial={merged() || res.customer}
         canEditOwner={canEditOwner}
         onClose={close}
         onSaved={(c) => {
@@ -144,6 +200,73 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
             <KeyValue k="網址" v={res.customer.website} />
             <KeyValue k="統一編號" v={res.customer.taxId} />
           </Card>
+          {lk.status !== 'idle' ? (
+            <Card style={{ marginTop: SP.sm }}>
+              <Row style={{ justifyContent: 'space-between', marginBottom: 4 }}>
+                <Txt size={T.small} weight="700" color={C.teal}>
+                  網路查到的公司資料
+                </Txt>
+                {lk.status === 'done' || lk.status === 'error' ? (
+                  <Button title="重新查詢" small full={false} variant="ghost" onPress={() => runLookup(res)} />
+                ) : null}
+              </Row>
+              {lk.status === 'loading' ? (
+                <Row gap={SP.sm} style={{ paddingVertical: SP.sm }}>
+                  <Loader size={26} />
+                  <Txt size={T.small} color={C.text2}>
+                    {lk.progress || '查詢中'}…(約 10~30 秒,可以先看下方聯絡人)
+                  </Txt>
+                </Row>
+              ) : null}
+              {lk.status === 'error' ? <Txt size={T.small} color={C.yellow}>{lk.error}</Txt> : null}
+              {lk.status === 'done' && lk.data ? (
+                <>
+                  {lk.data.suggest?.summary ? (
+                    <Txt size={T.small} color={C.text} style={{ marginBottom: SP.sm }}>
+                      {lk.data.suggest.summary}
+                    </Txt>
+                  ) : null}
+                  {!lk.data.found && lk.data.candidates.length ? (
+                    <>
+                      <Txt size={T.small} color={C.text2} style={{ marginBottom: 4 }}>
+                        經濟部登記有 {lk.data.candidates.length} 家名稱相近的公司,請選擇是哪一家:
+                      </Txt>
+                      {lk.data.candidates.map((c) => (
+                        <ListRow key={c.tax_id} title={c.name} sub={`統編 ${c.tax_id}・${c.address || ''}`} onPress={() => runLookup(res, c.tax_id)} />
+                      ))}
+                    </>
+                  ) : null}
+                  {!lk.data.found && !lk.data.candidates.length ? (
+                    <Txt size={T.small} color={C.text2}>經濟部商工登記查不到「{res.customer.name}」。名片上可能是簡稱或品牌名,建立客戶時可手動輸入。</Txt>
+                  ) : null}
+                  {rows.map((r) => (
+                    <Checkbox
+                      key={r.key}
+                      checked={isOn(r)}
+                      onPress={() => setOff((x) => ({ ...x, [r.key]: !isOn(r) }))}
+                      label={`${r.label}:${r.value}`}
+                      sub={`來源:${r.source}${r.note ? `・${r.note}` : ''}`}
+                    />
+                  ))}
+                  {lk.data.items.length ? (
+                    <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: 4 }} numberOfLines={3}>
+                      登記營業項目:{lk.data.items.join('、')}
+                    </Txt>
+                  ) : null}
+                  {lk.data.errors.map((e) => (
+                    <Txt key={e} size={T.tiny + 1} color={C.yellow} style={{ marginTop: 2 }}>
+                      {e}
+                    </Txt>
+                  ))}
+                  {rows.length ? (
+                    <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: 4 }}>
+                      勾選的欄位會在「建立新客戶」時預先填入,仍可再修改。AI 建議的分類請確認後再存檔。
+                    </Txt>
+                  ) : null}
+                </>
+              ) : null}
+            </Card>
+          ) : null}
           {res.contact ? (
             <Card style={{ marginTop: SP.sm }}>
               <Txt size={T.small} weight="700" color={C.teal} style={{ marginBottom: 4 }}>
@@ -160,7 +283,7 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
             <Notice tone="red" icon="warn" text={`系統裡已經有相似的客戶:${res.duplicates.map((d) => d.name).join('、')}。若是同一家公司,請改為「加為聯絡人」,避免重複建立。`} />
           ) : null}
           <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.sm }}>
-            按「建立新客戶」後可再修改所有欄位;所屬產業、射出產品等名片上沒有的資料,之後拜訪時由 AI 補上。
+            按「建立新客戶」後可再修改所有欄位;沒查到的資料(例如所屬產業、射出產品),之後拜訪時由 AI 補上。
           </Txt>
         </>
       ) : null}

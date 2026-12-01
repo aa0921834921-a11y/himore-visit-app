@@ -633,3 +633,39 @@ export async function remoteReadCard(uri: string, name: string, mime: string, on
   const fd = await fileForm(uri, name, mime);
   return runJob<CardResult>(cfg, '/jobs/card', fd, onProgress);
 }
+
+/** 名片掃描後上網查到的公司資料(伺服器:local-ai-server/company_lookup.py) */
+export interface CompanyRegistry {
+  tax_id: string;
+  name: string;
+  responsible: string;
+  address: string;
+  addr?: { city: string; district: string; street: string };
+  capital?: number | string;
+  setup_date?: string;
+  status?: string;
+}
+export interface CompanyLookupResult {
+  found: boolean;
+  candidates: CompanyRegistry[];
+  registry: CompanyRegistry | null;
+  items: string[];
+  website: string;
+  website_ok: boolean;
+  suggest: { customer_types?: string[]; industries?: string[]; products?: string[]; employee_scale?: string; summary?: string };
+  errors: string[];
+}
+
+export async function remoteCompanyLookup(
+  q: { name: string; tax_id?: string; website?: string; email?: string; raw?: string },
+  onProgress?: (m: string) => void,
+): Promise<CompanyLookupResult> {
+  const cfg = serverConfig();
+  if (!cfg) throw new Error('尚未設定 AI 伺服器');
+  try {
+    return await runJob<CompanyLookupResult>(cfg, '/jobs/company', { name: q.name, tax_id: q.tax_id || '', website: q.website || '', email: q.email || '', raw: q.raw || '' }, onProgress);
+  } catch (e) {
+    if (e instanceof Error && /HTTP 40[45]/.test(e.message)) throw new Error('AI 伺服器版本較舊(需 v0.3.1 以上),更新後才能上網查詢公司資料');
+    throw e;
+  }
+}

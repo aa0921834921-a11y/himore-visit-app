@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Image,
+  ImageSourcePropType,
   ImageStyle,
   Platform,
   Pressable,
@@ -90,11 +91,14 @@ export function Button({
   small,
   style,
   full = true,
+  img,
 }: {
   title: string;
   onPress?: () => void;
   variant?: BtnVariant;
   icon?: IconName;
+  /** GPT 圖示(圖片);有給就顯示在文字左邊,中間加一條分隔線 */
+  img?: ImageSourcePropType;
   disabled?: boolean;
   loading?: boolean;
   small?: boolean;
@@ -108,7 +112,13 @@ export function Button({
     <View style={[styles.btnInner, { height: h }]}>
       {loading ? <Loader size={20} style={{ marginRight: 8 }} /> : null}
       {!loading && (v === 'locked' && disabled) ? <Icon name="lock" size={small ? 15 : 18} color={textColor} style={{ marginRight: 8 }} /> : null}
-      {!loading && icon && !(v === 'locked' && disabled) ? <Icon name={icon} size={small ? 16 : 20} color={textColor} style={{ marginRight: 8 }} /> : null}
+      {!loading && icon && !img && !(v === 'locked' && disabled) ? <Icon name={icon} size={small ? 16 : 20} color={textColor} style={{ marginRight: 8 }} /> : null}
+      {!loading && img && !(v === 'locked' && disabled) ? (
+        <>
+          <Image source={img} style={{ width: small ? 18 : 24, height: small ? 18 : 24 }} />
+          <View style={{ width: 1.5, height: small ? 16 : 22, backgroundColor: v === 'secondary' ? 'rgba(0,229,255,0.5)' : 'rgba(255,255,255,0.55)', marginHorizontal: 12 }} />
+        </>
+      ) : null}
       <Txt size={small ? T.small : T.body + 1} weight="700" color={textColor} numberOfLines={1}>
         {title}
       </Txt>

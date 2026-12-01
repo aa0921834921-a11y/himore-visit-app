@@ -2,8 +2,11 @@ import React, { useEffect } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams, useIsFocused } from 'expo-router';
 import { Header, Screen } from '../../../components/Screen';
-import { Button, Card, Icon, Notice, Txt } from '../../../components/ui';
-import { STATE } from '../../../assets';
+import { Button, Icon, Notice, Txt } from '../../../components/ui';
+import { FLOW, HOME_UI, ME, RUI } from '../../../assets';
+import { GlassFrame } from '../../../components/GlassFrame';
+import { DarkChip } from '../../../components/ListUI';
+import type { AiTask } from '../../../types';
 import { Loader } from '../../../components/Loader';
 import { goBack } from '../../../lib/nav';
 import { C, SP, T } from '../../../theme';
@@ -20,6 +23,9 @@ const STAGES = [
   { n: 3, done: '整理重點完成', active: '整理重點中', wait: '整理重點(等待中)' },
   { n: 4, done: '題庫比對完成', active: '題庫比對中', wait: '題庫比對(等待中)' },
 ];
+
+/** 各模型工作的圖示(GPT 設計稿) */
+const TASK_IMG: Partial<Record<AiTask, number>> = { asr: RUI.mic, diar: FLOW.icGroup, vision: FLOW.supCamera, doc: ME.folder, llm: RUI.text };
 
 export default function Processing() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -49,16 +55,16 @@ export default function Processing() {
             <Icon name="warn" size={56} color={C.red} />
           </View>
         ) : (
-          <Loader size={124}>
-            <Icon name="ai" size={46} color={C.teal} />
+          <Loader size={130}>
+            <Image source={FLOW.icChipCircuit} style={{ width: 50, height: 50 }} />
           </Loader>
         )}
-        <Txt size={T.h2} weight="700" style={{ marginTop: SP.lg }}>
+        <Txt size={T.h1} weight="800" style={{ marginTop: SP.lg, letterSpacing: 2 }}>
           {failed ? '處理失敗' : '拜訪紀錄處理中'}
         </Txt>
         {/* 目前在工作的模型,放在標題下方最顯眼的位置 */}
         {!failed && v.aiTask ? (
-          <Txt weight="700" color={C.teal} center style={{ marginTop: SP.xs }}>
+          <Txt size={T.h3} weight="800" color={C.teal} center style={{ marginTop: SP.xs }}>
             正在用 {taskInfo(v.aiTask).model} {taskInfo(v.aiTask).label}
           </Txt>
         ) : null}
@@ -72,60 +78,80 @@ export default function Processing() {
         ) : null}
       </View>
 
-      <Card>
+      <GlassFrame kind="big" padding={10}>
         {STAGES.map((st, i) => {
           const isDone = v.stage > st.n || v.status === 'pending_confirm';
           const isActive = !isDone && v.stage === st.n && !failed;
           const isFailed = failed && v.stage === st.n;
           const label = isDone ? st.done : isFailed ? `${st.active.replace('中', '')}失敗` : isActive ? (st.n === 1 && waitingNet ? '等待網路連線' : st.active) : st.wait;
-          return (
-            <View key={st.n} style={[styles.stage, i > 0 && styles.stageBorder]}>
-              <Image source={isDone ? STATE.done : isActive ? STATE.active : STATE.waiting} style={{ width: 28, height: 28, opacity: isFailed ? 0.5 : 1 }} />
+          const row = (
+            <View style={styles.stage}>
+              {isActive ? <Loader size={30} /> : <Image source={isDone ? HOME_UI.cbOn : HOME_UI.cbOff} style={{ width: 30, height: 30, opacity: isFailed ? 0.5 : 1, borderRadius: 15 }} />}
               <View style={{ flex: 1, marginLeft: SP.md }}>
-                <Txt weight={isActive ? '700' : '500'} color={isFailed ? '#FF6B66' : isDone || isActive ? C.text : C.text3}>
+                <Txt size={T.h3} weight={isActive || isDone ? '800' : '600'} color={isFailed ? '#FF6B66' : isDone || isActive ? C.text : C.text3}>
                   {label}
                 </Txt>
                 {isActive && v.stageNote ? (
-                  <Txt size={T.small} color={C.teal}>
+                  <Txt size={T.small} weight="700" color={C.teal} numberOfLines={1}>
                     {v.stageNote}
                   </Txt>
                 ) : null}
               </View>
-              {isActive ? <Loader size={22} /> : null}
+            </View>
+          );
+          // 進行中的階段用亮框框起來
+          return isActive ? (
+            <GlassFrame key={st.n} kind="row" padding={2} style={{ marginVertical: 4 }}>
+              {row}
+            </GlassFrame>
+          ) : (
+            <View key={st.n} style={[{ paddingHorizontal: 8 }, i > 0 && !(v.stage === st.n - 1 && !failed) && styles.stageBorder]}>
+              {row}
             </View>
           );
         })}
-      </Card>
+      </GlassFrame>
 
       {/* AI 模型分工:這筆拜訪用到哪些模型、現在是哪一個在工作 */}
       {!failed ? (
-        <Card style={{ marginTop: SP.md }}>
-          <Txt weight="700">AI 模型分工</Txt>
-          <Txt size={T.small} color={C.text3} style={{ marginTop: 2, marginBottom: SP.xs }}>
-            {ai.isMock ? '示範模式:模擬各模型的工作流程' : '在自建 AI 伺服器上執行,錄音與照片不經過雲端 AI 服務'}
-          </Txt>
+        <GlassFrame kind="big" padding={14} style={{ marginTop: SP.lg }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SP.md }}>
+            <Image source={ME.ai} style={{ width: 40, height: 40 }} />
+            <View style={{ marginLeft: SP.md, flex: 1 }}>
+              <Txt size={T.h3} weight="800">
+                AI 模型分工
+              </Txt>
+              <Txt size={T.small} color={C.text2}>
+                {ai.isMock ? '示範模式:模擬各模型的工作流程' : '在自建 AI 伺服器上執行,錄音與照片不經過雲端 AI 服務'}
+              </Txt>
+            </View>
+          </View>
           {visitTasks(v).map((t, i) => {
             const info = taskInfo(t);
             const done = (v.aiDone || []).includes(t) || v.stage > 4;
             const active = !done && v.aiTask === t;
+            const img = TASK_IMG[t];
             return (
-              <View key={t} style={[styles.model, i > 0 && styles.stageBorder, active && styles.modelActive]}>
-                <View style={[styles.modelIcon, active && { borderColor: C.teal }]}>
-                  <Icon name={info.icon} size={18} color={active ? C.teal : done ? C.text2 : C.text3} />
+              <GlassFrame key={t} kind={active ? 'rowOn' : 'row'} padding={0} style={{ marginBottom: SP.sm }}>
+              <View style={styles.model}>
+                <View style={styles.modelIcon}>
+                  <Image source={ME.tile} style={{ position: 'absolute', left: 0, top: 0, width: 42, height: 42 }} />
+                  {img ? <Image source={img} style={{ width: 22, height: 22, opacity: active || done ? 1 : 0.6 }} /> : <Icon name={info.icon} size={20} color={active ? C.teal : C.text2} />}
                 </View>
                 <View style={{ flex: 1, marginLeft: SP.md }}>
-                  <Txt size={T.small} weight="700" color={active || done ? C.text : C.text3}>
+                  <Txt weight="800" color={active || done ? C.text : C.text3} numberOfLines={1}>
                     {active ? `正在用 ${info.model} ${info.label}` : `${info.label}・${info.model}`}
                   </Txt>
-                  <Txt size={T.tiny} color={active ? C.teal : C.text3} numberOfLines={1}>
+                  <Txt size={T.small} color={active ? C.teal : C.text2} numberOfLines={1}>
                     {info.maker}
                   </Txt>
                 </View>
-                {active ? <Loader size={20} /> : done ? <Image source={STATE.done} style={{ width: 20, height: 20 }} /> : <Txt size={T.tiny} color={C.text3}>等待</Txt>}
+                {active ? <Loader size={24} /> : done ? <Image source={HOME_UI.cbOn} style={{ width: 26, height: 26 }} /> : <DarkChip label="等待" />}
               </View>
+              </GlassFrame>
             );
           })}
-        </Card>
+        </GlassFrame>
       ) : null}
 
       {waitingNet ? <Notice tone="yellow" icon="offline" text={online ? '準備上傳…' : '目前離線。紀錄已存在手機,恢復連線後會自動上傳並繼續處理。'} /> : null}
@@ -136,16 +162,15 @@ export default function Processing() {
         </>
       ) : null}
       <View style={{ height: SP.lg }} />
-      <Button title="離開此頁,背景處理" variant="secondary" onPress={() => goBack()} />
+      <Button title="離開此頁,背景處理" img={FLOW.icExternal} onPress={() => goBack()} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   halo: { width: 120, height: 120, borderRadius: 60, borderWidth: 1, borderColor: C.tealLine, backgroundColor: 'rgba(0,214,198,0.08)', alignItems: 'center', justifyContent: 'center' },
-  stage: { flexDirection: 'row', alignItems: 'center', paddingVertical: SP.md },
-  model: { flexDirection: 'row', alignItems: 'center', paddingVertical: SP.sm, paddingHorizontal: SP.xs, borderRadius: 10 },
-  modelActive: { backgroundColor: 'rgba(0,214,198,0.08)' },
-  modelIcon: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: C.lineSoft, alignItems: 'center', justifyContent: 'center' },
-  stageBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.lineSoft },
+  stage: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 6 },
+  model: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 10 },
+  modelIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  stageBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,229,255,0.22)' },
 });

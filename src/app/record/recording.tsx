@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Header, Screen } from "../../components/Screen";
+import { GlowChip } from "../../components/ListUI";
+import { FLOW, LOGIN } from "../../assets";
 import {
   Button,
   Card,
   Checkbox,
-  Chip,
   Icon,
   Notice,
   Row,
@@ -18,7 +19,7 @@ import {
   Waveform,
 } from "../../components/RecordingWidgets";
 import { confirmDialog } from "../../components/Dialog";
-import { C, R, SP, T } from "../../theme";
+import { C, SP, T } from "../../theme";
 import { useAppState } from "../../store/store";
 import {
   customerById,
@@ -142,17 +143,15 @@ export default function Recording() {
       header={<Header title="錄音" sub={c?.name} />}
     >
       <View style={{ alignItems: "center", marginTop: SP.xl }}>
-        <Chip
-          label={
-            v.raw.consent
-              ? `已取得客戶同意・${v.raw.consent.version}`
-              : "未取得同意"
-          }
-          tone={v.raw.consent ? "teal" : "red"}
-          icon={v.raw.consent ? "check" : "warn"}
-        />
+        <View style={{ alignSelf: "flex-start" }}>
+          <GlowChip
+            tone={v.raw.consent ? "teal" : "red"}
+            label={v.raw.consent ? `已取得客戶同意・${v.raw.consent.version}` : "未取得同意"}
+            icon={v.raw.consent ? FLOW.icCheckCircle : undefined}
+          />
+        </View>
         <View style={{ height: SP.lg }} />
-        <TimerFrame ms={totalMs} />
+        <TimerFrame ms={totalMs} active={recording} />
         <Waveform active={recording} level={rec.level} />
         <RecordButton
           state={
@@ -160,7 +159,9 @@ export default function Recording() {
               ? "locked"
               : recording
                 ? "recording"
-                : "idle"
+                : started
+                  ? "paused"
+                  : "idle"
           }
           onPress={() => {
             if (!started) rec.start();
@@ -168,7 +169,7 @@ export default function Recording() {
             else rec.resume();
           }}
         />
-        <Txt size={T.small} color={C.text2} style={{ marginTop: SP.sm }}>
+        <Txt color={C.text} weight="600" style={{ marginTop: -SP.sm }}>
           {resumable
             ? "點一下接續錄音"
             : !started
@@ -204,12 +205,13 @@ export default function Recording() {
           onPress={() => setMarks((m) => [...m, Math.round(totalMs / 1000)])}
           style={({ pressed }) => [
             styles.ctl,
-            !recording && { opacity: 0.4 },
+            recording && styles.ctlOn,
+            !recording && { opacity: 0.45 },
             pressed && { opacity: 0.7 },
           ]}
         >
-          <Icon name="flag" size={22} color={C.yellow} />
-          <Txt size={T.small} weight="600" style={{ marginTop: 4 }}>
+          <Image source={FLOW.icFlag} style={styles.ctlIcon} />
+          <Txt size={T.small} weight="800" style={{ marginTop: 6 }}>
             標記重點{marks.length ? `(${marks.length})` : ""}
           </Txt>
         </Pressable>
@@ -222,12 +224,8 @@ export default function Recording() {
             pressed && { opacity: 0.7 },
           ]}
         >
-          <Icon
-            name={recording || !started ? "pause" : "play"}
-            size={22}
-            color={C.text}
-          />
-          <Txt size={T.small} weight="600" style={{ marginTop: 4 }}>
+          {recording || !started ? <Image source={FLOW.icPause} style={styles.ctlIcon} /> : <Icon name="play" size={24} color={C.text} />}
+          <Txt size={T.small} weight="800" style={{ marginTop: 6 }}>
             {recording || !started ? "暫停" : "繼續"}
           </Txt>
         </Pressable>
@@ -240,8 +238,8 @@ export default function Recording() {
             pressed && { opacity: 0.7 },
           ]}
         >
-          <Icon name="stop" size={22} color={C.red} />
-          <Txt size={T.small} weight="600" style={{ marginTop: 4 }}>
+          <Image source={FLOW.icStop} style={styles.ctlIcon} />
+          <Txt size={T.small} weight="800" style={{ marginTop: 6 }}>
             停止
           </Txt>
         </Pressable>
@@ -257,14 +255,12 @@ export default function Recording() {
         </Txt>
       ) : null}
 
-      <Txt
-        size={T.small}
-        color={C.text2}
-        center
-        style={{ marginTop: SP.lg, marginBottom: SP.lg }}
-      >
-        錄音完成後才會轉成文字。錄音中可以關掉螢幕省電(App 版)
-      </Txt>
+      <Row style={{ marginTop: SP.lg, marginBottom: SP.lg, justifyContent: "center" }} gap={8}>
+        <Image source={LOGIN.info} style={{ width: 20, height: 20 }} />
+        <Txt size={T.small} color={C.text2} style={{ flexShrink: 1 }}>
+          錄音完成後才會轉成文字。錄音中可以關掉螢幕省電(App 版)
+        </Txt>
+      </Row>
 
       {qItems.length ? (
         <Card>
@@ -307,7 +303,6 @@ export default function Recording() {
       ) : null}
       <Button
         title="停止錄音,下一步"
-        variant="secondary"
         disabled={(!started && !resumable) || saving}
         loading={saving}
         onPress={finish}
@@ -318,14 +313,17 @@ export default function Recording() {
 }
 
 const styles = StyleSheet.create({
+  // 三顆控制鈕:深色玻璃圓角框;可按的「標記重點」外框發青光
   ctl: {
-    width: 96,
-    height: 72,
-    borderRadius: R.lg,
-    borderWidth: 1,
-    borderColor: C.line,
-    backgroundColor: "rgba(9,33,43,0.9)",
+    width: 100,
+    height: 80,
+    borderRadius: 18,
+    borderWidth: 1.2,
+    borderColor: "rgba(0,229,255,0.28)",
+    backgroundColor: "rgba(8,30,38,0.85)",
     alignItems: "center",
     justifyContent: "center",
   },
+  ctlOn: { borderColor: "rgba(0,229,255,0.75)", backgroundColor: "rgba(10,48,58,0.9)", shadowColor: "#00E5FF", shadowOpacity: 0.45, shadowRadius: 10 },
+  ctlIcon: { width: 26, height: 26 },
 });

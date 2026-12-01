@@ -247,3 +247,26 @@ export const ADMIN = {
   activeM: require('../assets/ui/admin/active_m.png'),
   activeR: require('../assets/ui/admin/active_r.png'),
 };
+
+/** 記錄流程頁(GPT 設計稿):補充資料、錄音同意、錄音中、處理中 */
+export const FLOW = {
+  icCheckCircle: require('../assets/ui/flow/ic_check_circle.png'),
+  icChipCircuit: require('../assets/ui/flow/ic_chip_circuit.png'),
+  icExternal: require('../assets/ui/flow/ic_external.png'),
+  icFlag: require('../assets/ui/flow/ic_flag.png'),
+  icGroup: require('../assets/ui/flow/ic_group.png'),
+  icPause: require('../assets/ui/flow/ic_pause.png'),
+  icStop: require('../assets/ui/flow/ic_stop.png'),
+  recBtn: require('../assets/ui/flow/rec_btn.png'),
+  recBtnOn: require('../assets/ui/flow/rec_btn_on.png'),
+  recBtnResume: require('../assets/ui/flow/rec_btn_resume.png'),
+  recConsent: require('../assets/ui/flow/rec_consent.png'),
+  recHero: require('../assets/ui/flow/rec_hero.png'),
+  supCamera: require('../assets/ui/flow/sup_camera.png'),
+  supFolder: require('../assets/ui/flow/sup_folder.png'),
+  supGallery: require('../assets/ui/flow/sup_gallery.png'),
+  supMic: require('../assets/ui/flow/sup_mic.png'),
+  supText: require('../assets/ui/flow/sup_text.png'),
+  supUpload: require('../assets/ui/flow/sup_upload.png'),
+  heroRatio: 472 / 640,
+};

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
@@ -9,7 +9,6 @@ import {
   Card,
   Chip,
   Field,
-  Icon,
   IconButton,
   Notice,
   Row,
@@ -20,7 +19,7 @@ import { RecordButton, TimerFrame } from "../../../components/RecordingWidgets";
 import { AttachmentList } from "../../../components/Attachments";
 import { Sheet } from "../../../components/Sheet";
 import { alertDialog, confirmDialog } from "../../../components/Dialog";
-import { C, R, SP, T } from "../../../theme";
+import { C, SP, T } from "../../../theme";
 import { useAppState } from "../../../store/store";
 import { customerById, visitById } from "../../../store/selectors";
 import { discardDraft, markSubmitted, patchRaw, patchVisit } from "../../../store/actions";
@@ -30,7 +29,9 @@ import { persistAttachment, persistAudio } from "../../../services/files";
 import { runPipeline } from "../../../services/processing";
 import { fmtClock, uid } from "../../../lib/util";
 import type { Attachment, Supplement } from "../../../types";
-import type { IconName } from "../../../assets";
+import { FLOW, LIST, ME } from "../../../assets";
+import { GlassFrame } from "../../../components/GlassFrame";
+import { OrangeChip } from "../../../components/ListUI";
 
 const SRC = {
   recording: "現場錄音",
@@ -191,12 +192,12 @@ export default function SupplementScreen() {
     router.replace(`/visit/${v.id}/processing`);
   };
 
-  const actions: { icon: IconName; label: string; onPress: () => void }[] = [
-    { icon: "dictate", label: "補充口述", onPress: () => setMode("dictation") },
-    { icon: "text", label: "補充文字", onPress: () => setMode("text") },
-    { icon: "photo", label: "拍照", onPress: () => pickPhotos(true) },
-    { icon: "photo", label: "相簿照片", onPress: () => pickPhotos(false) },
-    { icon: "attach", label: "上傳檔案", onPress: pickFiles },
+  const actions: { img: number; label: string; onPress: () => void }[] = [
+    { img: FLOW.supMic, label: "補充口述", onPress: () => setMode("dictation") },
+    { img: FLOW.supText, label: "補充文字", onPress: () => setMode("text") },
+    { img: FLOW.supCamera, label: "拍照", onPress: () => pickPhotos(true) },
+    { img: FLOW.supGallery, label: "相簿照片", onPress: () => pickPhotos(false) },
+    { img: FLOW.supUpload, label: "上傳檔案", onPress: pickFiles },
   ];
 
   return (
@@ -208,35 +209,29 @@ export default function SupplementScreen() {
       footer={
         <Button
           title={rerun ? "重新整理" : "送出整理"}
-          icon="ai"
+          img={ME.ai}
           loading={busy}
           onPress={submit}
         />
       }
     >
-      <Card style={{ marginTop: SP.lg }} tone="accent">
-        <Txt size={T.small} color={C.text2}>
-          主要內容
+      <GlassFrame kind="big" padding={16} style={{ marginTop: SP.lg }} overlay={<Image source={LIST.glowBR} style={styles.glow} pointerEvents="none" />}>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <Image source={FLOW.supFolder} style={{ width: 64, height: 64 }} />
+          <View style={{ flex: 1, marginLeft: SP.md }}>
+            <Txt size={T.h3} weight="800">
+              主要內容
+            </Txt>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+              <OrangeChip label={v.raw.audioImported ? "匯入錄音" : SRC[v.source]} />
+              <Txt weight="700">{main}</Txt>
+            </View>
+          </View>
+        </View>
+        <Txt size={T.small} color={C.text2} style={{ marginTop: SP.md, lineHeight: 20 }}>
+          可再補充口述、文字、照片或檔案(例:名片、現場設備照片、客戶提供的規格書),會與主要內容一起交給 AI 整理。沒有要補充就直接送出。
         </Txt>
-        <Row style={{ marginTop: 4 }}>
-          <Chip
-            label={v.raw.audioImported ? "匯入錄音" : SRC[v.source]}
-            tone="orange"
-            icon={
-              v.source === "recording"
-                ? "mic"
-                : v.source === "dictation"
-                  ? "dictate"
-                  : "text"
-            }
-          />
-          <Txt size={T.small}>{main}</Txt>
-        </Row>
-        <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.sm }}>
-          可再補充口述、文字、照片或檔案(例:名片、現場設備照片、客戶提供的規格書),會與主要內容一起交給
-          AI 整理。沒有要補充就直接送出。
-        </Txt>
-      </Card>
+      </GlassFrame>
 
       <View style={styles.actions}>
         {actions.map((a) => (
@@ -245,13 +240,17 @@ export default function SupplementScreen() {
             onPress={a.onPress}
             style={({ pressed }) => [
               styles.action,
-              pressed && { opacity: 0.7 },
+              { opacity: pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
             ]}
           >
-            <Icon name={a.icon} size={24} color={C.teal} />
-            <Txt size={T.small} weight="600" style={{ marginTop: 4 }}>
-              {a.label}
-            </Txt>
+            <GlassFrame kind="mini" padding={0} style={{ flex: 1 }}>
+              <View style={styles.actionIn}>
+                <Image source={a.img} style={{ width: 54, height: 54 }} />
+                <Txt size={T.small} weight="800" style={{ marginTop: 4 }}>
+                  {a.label}
+                </Txt>
+              </View>
+            </GlassFrame>
           </Pressable>
         ))}
       </View>
@@ -388,15 +387,7 @@ const styles = StyleSheet.create({
     gap: SP.sm,
     marginTop: SP.lg,
   },
-  action: {
-    width: "31.5%",
-    flexGrow: 1,
-    height: 76,
-    borderRadius: R.lg,
-    borderWidth: 1,
-    borderColor: C.line,
-    backgroundColor: "rgba(9,33,43,0.94)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  action: { width: "31.5%", flexGrow: 1, height: 104 },
+  actionIn: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 8 },
+  glow: { position: "absolute", right: 0, bottom: 0, width: 160, height: 110 },
 });

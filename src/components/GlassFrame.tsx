@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Image, ImageSourcePropType, PixelRatio, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import { FRAME } from '../assets';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { Image, ImageSourcePropType, PixelRatio, Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { Asset } from 'expo-asset';
+import { FRAME, FRAME_FULL } from '../assets';
 
 // 玻璃框:GPT 畫的卡片框切成九宮格,四角固定大小、四邊與中間依卡片大小伸縮。
 // 每一塊的位置都對齊螢幕像素,放大看也不會出現接縫。
@@ -16,6 +17,32 @@ const SPEC: Record<Kind, { corner: number; glowX: number; glowY: number; radius:
 
 /** 對齊到螢幕實際像素,相鄰小圖剛好接在一起(不留縫、也不重疊) */
 const px = (v: number) => PixelRatio.roundToNearestPixel(v);
+
+/** 網頁版:整張框圖用 CSS border-image 九宮格伸縮,由瀏覽器一次畫完,不會有拼接細線 */
+function WebFrame({ kind, c }: { kind: Kind; c: number }) {
+  const ref = useRef<unknown>(null);
+  useLayoutEffect(() => {
+    const el = ref.current as unknown as HTMLElement | null;
+    if (!el || !el.style) return;
+    const f = FRAME_FULL[kind];
+    let uri = '';
+    try {
+      uri = Asset.fromModule(f.src).uri;
+    } catch {
+      uri = typeof f.src === 'string' ? f.src : (f.src as { uri?: string })?.uri || '';
+    }
+    const st = el.style as CSSStyleDeclaration & Record<string, string>;
+    st.boxSizing = 'border-box';
+    st.borderStyle = 'solid';
+    st.borderColor = 'transparent';
+    st.borderWidth = `${c}px`;
+    st.borderImageSource = `url("${uri}")`;
+    st.borderImageSlice = `${f.slice} fill`;
+    st.borderImageWidth = `${c}px`;
+    st.borderImageRepeat = 'stretch';
+  }, [kind, c]);
+  return <View ref={ref as never} style={StyleSheet.absoluteFill} pointerEvents="none" />;
+}
 
 function Slices({ src, c }: { src: Record<string, ImageSourcePropType>; c: number }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -120,7 +147,7 @@ export function GlassFrame({
   };
   const inner = (
     <>
-      <Slices src={FRAME[kind]} c={sp.corner} />
+      {Platform.OS === 'web' ? <WebFrame kind={kind} c={sp.corner} /> : <Slices src={FRAME[kind]} c={sp.corner} />}
       {overlay ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: sp.glowX + 1, right: sp.glowX + 1, top: sp.glowY + 1, bottom: sp.glowY + 1, borderRadius: sp.radius, overflow: 'hidden' }}>
           {overlay}

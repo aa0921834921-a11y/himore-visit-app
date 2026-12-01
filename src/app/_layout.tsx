@@ -58,9 +58,19 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
     m.content = content;
     document.head.appendChild(m);
   }
+  // iPhone Safari:點輸入框(或自動填入帳密)時,字小於 16px 會自動把整頁放大、畫面歪掉,
+  // 要手動縮放才恢復。鎖定初始縮放比例 + 輸入框字體 16px 就不會再自動放大(使用者仍可兩指縮放)。
+  let vp = document.querySelector('meta[name="viewport"]') as HTMLMetaElement | null;
+  if (!vp) {
+    vp = document.createElement('meta');
+    vp.name = 'viewport';
+    document.head.appendChild(vp);
+  }
+  vp.content = 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover';
   // 瀏覽器自動填入帳密時會把輸入框塗成淺藍色方塊,改成跟輸入框一樣的深色
   const css = document.createElement('style');
   css.textContent = `
+    input, textarea { font-size: 16px !important; }
     input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus, input:-webkit-autofill:active,
     textarea:-webkit-autofill {
       -webkit-box-shadow: 0 0 0 1000px #06171d inset !important;

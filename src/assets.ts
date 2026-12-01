@@ -136,6 +136,14 @@ export const FRAME = {
   rowOn: { tl: require('../assets/ui/home/fo_tl.png'),t: require('../assets/ui/home/fo_t.png'),tr: require('../assets/ui/home/fo_tr.png'),l: require('../assets/ui/home/fo_l.png'),c: require('../assets/ui/home/fo_c.png'),r: require('../assets/ui/home/fo_r.png'),bl: require('../assets/ui/home/fo_bl.png'),b: require('../assets/ui/home/fo_b.png'),br: require('../assets/ui/home/fo_br.png') }, // 選中的清單列(橘色)
 };
 
+/** 網頁版用:九宮格框合成一整張,交給瀏覽器的 border-image 伸縮(iPhone Safari 拼接小圖會出現細線) */
+export const FRAME_FULL = {
+  big: { src: require('../assets/ui/home/fb_full.png'), slice: 104 },
+  mini: { src: require('../assets/ui/home/fm_full.png'), slice: 96 },
+  row: { src: require('../assets/ui/home/fr_full.png'), slice: 109 },
+  rowOn: { src: require('../assets/ui/home/fo_full.png'), slice: 109 },
+};
+
 /** 首頁小元件:標籤框(左/中/右)、日曆、勾選框、箭頭、橘色標題豎線 */
 export const HOME_UI = {
   chipL: require('../assets/ui/home/chip_l.png'),

@@ -35,6 +35,7 @@ export function ScheduleSheet({
   salesId,
   salesOptions,
   defaultTime,
+  customerId,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -43,12 +44,23 @@ export function ScheduleSheet({
   salesId?: string;
   salesOptions?: User[];
   defaultTime?: string;
+  /** 從客戶檔案「安排下次拜訪」打開時,預先帶入客戶 */
+  customerId?: string;
 }) {
   const s = useAppState();
   const [f, setF] = useState(() =>
     editing
       ? { date: editing.date, time: editing.time, endTime: editing.endTime || '', salesId: editing.salesId, customerId: editing.customerId, questionSetId: editing.questionSetId || '', purpose: editing.purpose || '', note: editing.note || '' }
-      : { date, time: defaultTime || '', endTime: '', salesId: salesId || '', customerId: '', questionSetId: '', purpose: '', note: '' },
+      : {
+          date,
+          time: defaultTime || '',
+          endTime: '',
+          salesId: salesId || '',
+          customerId: customerId || '',
+          questionSetId: customerId ? suggestedSetId(s, customerId, customerVisitType(s, customerId)) || '' : '',
+          purpose: '',
+          note: '',
+        },
   );
   const [pick, setPick] = useState<'' | 'customer' | 'set' | 'date' | 'time' | 'end' | 'sales'>('');
   const [err, setErr] = useState('');

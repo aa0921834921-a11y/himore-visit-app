@@ -5,9 +5,24 @@ import { Header, Screen } from '../../../components/Screen';
 import { Button, Card, Chip, FactChip, Icon, KeyValue, Notice, Row, Txt } from '../../../components/ui';
 import { C, SP, T } from '../../../theme';
 import { useAppState } from '../../../store/store';
-import { avoidItems, customerById, knownAndPending, lastConfirmedVisit, openTodosOfCustomer, questionById, industriesOf, pendingFollowups, scheduleById, setById, suggestedSetId, userById } from '../../../store/selectors';
+import { ScheduleSheet } from '../../../components/ScheduleSheet';
+import {
+  avoidItems,
+  currentUser,
+  customerById,
+  knownAndPending,
+  lastConfirmedVisit,
+  openTodosOfCustomer,
+  questionById,
+  industriesOf,
+  pendingFollowups,
+  scheduleById,
+  setById,
+  suggestedSetId,
+  userById,
+} from '../../../store/selectors';
 import { audit } from '../../../store/actions';
-import { fmtDate } from '../../../lib/util';
+import { addDays, fmtDate, ymd } from '../../../lib/util';
 
 // S16 拜訪前簡報(A:初次 T-S16A-*;B:複訪 T-S16B-*):只引用已確認入庫的資料;「開始記錄」預帶客戶與題組
 export default function Briefing() {
@@ -16,6 +31,7 @@ export default function Briefing() {
   const c = customerById(s, id);
   const sch = scheduleById(s, scheduleId);
   const [showKnown, setShowKnown] = useState(false);
+  const [plan, setPlan] = useState(false);
 
   useEffect(() => {
     if (c) audit('briefing_view', `查看拜訪簡報 ${c.name}`, { customerId: c.id });
@@ -32,6 +48,10 @@ export default function Briefing() {
   const follow = pendingFollowups(s, c.id);
   const facts = last?.ai?.facts.filter((f) => f.kind !== 'commitment') || [];
 
+  // 只有從「今日拜訪/我的行程」的行程進來才能開始記錄;從客戶檔案看簡報時,下一次拜訪要先排行程
+  const me = currentUser(s);
+  const schVisit = sch?.visitId ? s.visits.find((x) => x.id === sch.visitId) : undefined;
+  const canStart = !!sch && sch.status !== 'cancelled' && !(schVisit && schVisit.status !== 'draft');
   const start = () =>
     router.push({
       pathname: '/record/start',
@@ -39,7 +59,14 @@ export default function Briefing() {
     });
 
   return (
-    <Screen bg="base" header={<Header title="拜訪前簡報" />} footer={<Button title="開始記錄" icon="dictate" onPress={start} />}>
+    <Screen
+      bg="base"
+      header={<Header title="拜訪前簡報" />}
+      footer={
+        canStart ? <Button title="開始記錄" icon="dictate" onPress={start} /> : me?.role === 'sales' ? <Button title="安排下次拜訪" variant="secondary" onPress={() => setPlan(true)} /> : undefined
+      }
+    >
+      {plan && me ? <ScheduleSheet visible onClose={() => setPlan(false)} date={ymd(addDays(new Date(), 1))} salesId={me.id} customerId={c.id} /> : null}
       <Row style={{ marginTop: SP.lg, marginBottom: SP.md, justifyContent: 'space-between' }}>
         <Chip label={first ? '初次拜訪' : '複訪'} tone={first ? 'teal' : 'orange'} />
         {sch ? (

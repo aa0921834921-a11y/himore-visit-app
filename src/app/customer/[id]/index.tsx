@@ -9,6 +9,7 @@ import { HOME_UI, LIST } from '../../../assets';
 import { confirmDialog } from '../../../components/Dialog';
 import { ContactRow, ContactSheet } from '../../../components/ContactSheet';
 import { CompanyForm } from '../../../components/CompanyForm';
+import { ScheduleSheet } from '../../../components/ScheduleSheet';
 import { C, R, SP, T } from '../../../theme';
 import { useAppState } from '../../../store/store';
 import {
@@ -126,6 +127,8 @@ function Overview({ c, goto }: { c: Customer; goto: (t: Tab) => void }) {
   const follow = pendingFollowups(s, c.id);
   const avoid = avoidItems(s, c.id);
   const prefs = s.preferences.filter((p) => p.customerId === c.id);
+  const me = currentUser(s);
+  const [plan, setPlan] = useState(false);
   const need = categoriesOf(lastEffective).c2?.[0];
   const soon = ymd(addDays(new Date(), 3));
 
@@ -238,10 +241,14 @@ function Overview({ c, goto }: { c: Customer; goto: (t: Tab) => void }) {
         <View style={{ flex: 1 }}>
           <Button title="查看拜訪簡報" variant="secondary" onPress={() => router.push({ pathname: '/customer/[id]/briefing', params: { id: c.id } })} />
         </View>
-        <View style={{ flex: 1 }}>
-          <Button title="開始記錄" onPress={() => router.push({ pathname: '/record/start', params: { customerId: c.id } })} />
-        </View>
+        {/* 已入庫的拜訪不能在這裡接著記錄;下一次拜訪要先排行程,到時候從今日拜訪開始 */}
+        {me?.role === 'sales' ? (
+          <View style={{ flex: 1 }}>
+            <Button title="安排下次拜訪" onPress={() => setPlan(true)} />
+          </View>
+        ) : null}
       </Row>
+      {plan && me ? <ScheduleSheet visible onClose={() => setPlan(false)} date={ymd(addDays(new Date(), 1))} salesId={me.id} customerId={c.id} /> : null}
       <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.sm }}>
         以上內容來自已確認入庫的拜訪;標示「可能」的內容尚未確認。
       </Txt>

@@ -325,3 +325,23 @@ export const FLOW = {
   supUpload: require('../assets/ui/flow/sup_upload.png'),
   heroRatio: 472 / 640,
 };
+
+/** AI 助理:機器人頭像、光球入口(使用者提供);其餘圖示先用現有素材,GPT 切圖到了再換 */
+export const AI = {
+  orb: require('../assets/ui/ai/orb.png'), // 首頁浮動按鈕(光球)
+  robot: require('../assets/ui/ai/robot.png'), // 新對話歡迎畫面(大)
+  avatar: require('../assets/ui/ai/robot_avatar.png'), // 對話頭像
+  icDoc: require('../assets/ui/ai/ic_doc.png'), // 出處標籤、週報卡片標題(A-1)
+  icZip: require('../assets/ui/ai/ic_zip.png'), // 壓縮檔(C-1)
+  icWarn: require('../assets/ui/ai/ic_warn.png'), // 警示(C-2)
+  icShare: require('../assets/ui/ai/ic_share.png'), // 分享(C-3)
+  icDownload: require('../assets/ui/ai/ic_download.png'), // 下載(C-4)
+  icCopy: require('../assets/ui/ai/ic_copy.png'), // 複製(C-5)
+  icFull: require('../assets/ui/ai/ic_full.png'), // 看全文(C-6)
+  icMic: require('../assets/ui/ai/ic_mic.png'), // 麥克風(B-5)
+  newChat: require('../assets/ui/ai/new_chat.png'), // 新對話圓形按鈕(B-4,文字由程式加)
+  send: require('../assets/ui/ai/send.png'), // 送出按鈕(B-3)
+  bubbleUser: require('../assets/ui/ai/bubble_user.png'), // 使用者訊息氣泡(B-1,九宮格)
+  bubbleBot: require('../assets/ui/ai/bubble_bot.png'), // 助理訊息氣泡(B-2,九宮格)
+  tip: require('../assets/ui/ai/tip.png'), // 首頁提示膠囊(D-1)
+};

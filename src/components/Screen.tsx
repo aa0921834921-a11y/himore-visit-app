@@ -19,6 +19,7 @@ export function Screen({
   contentStyle,
   padded = true,
   bottomInset = true,
+  overlay,
 }: {
   children: React.ReactNode;
   bg?: BgKey;
@@ -28,6 +29,8 @@ export function Screen({
   contentStyle?: StyleProp<ViewStyle>;
   padded?: boolean;
   bottomInset?: boolean;
+  /** 浮在畫面上的元件(例如 AI 助理按鈕),會拿到底部要讓出的高度 */
+  overlay?: (bottom: number) => React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const tabSpace = useContext(TabSpace); // 在分頁裡時,底部要讓出浮動導覽列的空間
@@ -53,6 +56,7 @@ export function Screen({
           )}
           {footer ? <View style={[styles.footer, { paddingBottom: (tabSpace ? tabSpace : bottomInset ? insets.bottom : 0) + SP.md }]}>{footer}</View> : null}
         </KeyboardAvoidingView>
+        {overlay ? overlay(tabSpace || (bottomInset ? insets.bottom : 0)) : null}
       </View>
     </View>
   );

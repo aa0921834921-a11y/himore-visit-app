@@ -5,6 +5,8 @@ import { Card, Chip, Icon, Row, Txt } from './ui';
 import { C, R, SP, T } from '../theme';
 import { INSIGHT_LABEL, type VisitReport } from '../services/report';
 import { fmtShortDate } from '../lib/util';
+import { CorrectionNote } from './CorrectionNote';
+import type { Visit } from '../types';
 
 // 拜訪報告顯示:問題蒐集狀況(未蒐集標紅)+題庫之外內容分類彙整。業務詳情與主管審閱共用。
 
@@ -16,7 +18,7 @@ const CAT: { key: keyof VisitReport['outOfScope']; label: string; icon: IconName
   { key: 'others', label: INSIGHT_LABEL.other, icon: 'more', color: C.text2 },
 ];
 
-export function CoverageList({ r }: { r: VisitReport }) {
+export function CoverageList({ r, v }: { r: VisitReport; v?: Visit }) {
   if (!r.questions.length) return <Txt color={C.text3}>這次拜訪沒有使用題組。</Txt>;
   return (
     <View>
@@ -41,6 +43,7 @@ export function CoverageList({ r }: { r: VisitReport }) {
             <Txt size={T.small} color={miss ? '#FF9C99' : C.text2} style={{ marginTop: 2 }}>
               {q.answer || (miss ? '內容中沒有提到,需要補充' : q.reason ? `${q.statusLabel}:${q.reason}` : q.statusLabel)}
             </Txt>
+            <CorrectionNote v={v} text={q.answer} />
           </View>
         );
       })}

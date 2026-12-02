@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Screen } from '../../components/Screen';
 import { Chip, Icon, Row, Txt } from '../../components/ui';
 import { Loader } from '../../components/Loader';
+import { AssistantFab } from '../../components/assistant/AssistantFab';
 import { NetworkBanner } from '../../components/Banners';
 import { BRAND, HOME, HOME_UI } from '../../assets';
 import { Capsule3, GlassFrame } from '../../components/GlassFrame';
@@ -43,7 +44,7 @@ export default function Home() {
   const upText = !online ? (uploads.length ? `${uploads.length} 筆等待網路` : '目前離線') : failedUp ? '有上傳失敗,點此查看' : uploads.length ? `${uploads.length} 筆上傳中` : '全部已完成';
 
   return (
-    <Screen bg="home" bottomInset={false}>
+    <Screen bg="home" bottomInset={false} overlay={(b) => <AssistantFab bottom={b} />}>
       {/* 頁首:問候+日期,右上 Logo 與橘色光線 */}
       <View style={styles.header}>
         <Image source={HOME.swoosh} style={styles.swoosh} resizeMode="stretch" />
@@ -189,7 +190,8 @@ export default function Home() {
           </GlassFrame>
         ))
       )}
-      <View style={{ height: SP.xl }} />
+      {/* 留出右下角 AI 助理按鈕的位置,最後一項不會被擋住 */}
+      <View style={{ height: SP.xl + 64 }} />
     </Screen>
   );
 }

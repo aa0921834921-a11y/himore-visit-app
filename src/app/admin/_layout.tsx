@@ -11,6 +11,7 @@ import { C, R, SP, T } from '../../theme';
 import { useAppState } from '../../store/store';
 import { currentUser } from '../../store/selectors';
 import { logout } from '../../store/actions';
+import { AssistantPanel, AssistantToggle, setAssistantPanel, useAssistantPanelOpen } from '../../components/assistant/AssistantPanel';
 
 // 管理後台外框:頁首「智慧業務情報管理平台|管理後台」+ 左側選單(F-005 一般 / F-006 選取);手機寬度時選單改為上方橫向捲動
 // 圖示為 GPT 設計稿的發光線條圖示;選中項目疊橘色玻璃光板
@@ -30,6 +31,7 @@ export default function AdminLayout() {
   const wide = useWide();
   const path = usePathname();
   const insets = useSafeAreaInsets();
+  const aiOpen = useAssistantPanelOpen(); // AI 助理側欄
   if (!me) return <Redirect href="/login" />;
   if (me.role !== 'admin') return <Redirect href="/home" />;
 
@@ -63,6 +65,7 @@ export default function AdminLayout() {
             </Txt>
           </View>
         )}
+        <AssistantToggle open={aiOpen} onPress={() => setAssistantPanel(!aiOpen)} compact={!wide} />
         {wide ? (
           <Txt size={T.small} color={C.text2} style={{ marginRight: SP.sm }}>
             {me.name}(管理者)
@@ -117,6 +120,8 @@ export default function AdminLayout() {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: wide ? SP.xxl : SP.lg, paddingBottom: SP.xxl + insets.bottom }} keyboardShouldPersistTaps="handled">
           <Slot />
         </ScrollView>
+        {/* 電腦:右側側欄(頁面照常可以操作);手機寬度:蓋滿整個內容區 */}
+        {aiOpen ? <AssistantPanel onClose={() => setAssistantPanel(false)} full={!wide} /> : null}
       </View>
     </View>
   );

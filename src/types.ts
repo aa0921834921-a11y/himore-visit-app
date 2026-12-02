@@ -334,6 +334,19 @@ export interface AnalysisResult {
   generatedAt: string;
 }
 
+/** 業務更正:透過 AI 助理修改的地方(保留修改前後,報告上標示、主管看得到) */
+export interface Correction {
+  id: string;
+  path: string; // 改了哪個欄位,例:cat.c2.<id>、ans.<questionId>、todo.<id>
+  label: string; // 摘要・採購需求與進展
+  before: string;
+  after: string;
+  oldValue?: string; // 原本的值(例:50 萬)
+  newValue?: string; // 新的值(例:500 萬)
+  by: string;
+  at: string;
+}
+
 /** 主管審閱 */
 export interface VisitReview {
   by: string;
@@ -365,6 +378,7 @@ export interface Visit {
   ai?: AnalysisResult; // AI 草稿,確認前不得出現在客戶檔案
   editCount: number;
   review?: VisitReview;
+  corrections?: Correction[]; // AI 助理「一句話更正」的修改紀錄(報告上標「業務更正」)
   confirmedAt?: string;
   confirmedBy?: string;
   createdAt: string;
@@ -396,7 +410,7 @@ export interface Todo {
   createdAt: string;
 }
 
-export type AuditType = 'consent' | 'confirm' | 'export' | 'login' | 'briefing_view' | 'import';
+export type AuditType = 'consent' | 'confirm' | 'export' | 'login' | 'briefing_view' | 'import' | 'correct';
 
 export interface AuditEvent {
   id: string;

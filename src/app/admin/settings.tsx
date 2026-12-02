@@ -22,6 +22,7 @@ const AUDIT_LABEL: Record<AuditType, string> = {
   login: '登入',
   briefing_view: '查看簡報',
   import: '匯入',
+  correct: '更正',
 };
 
 // 系統設定:錄音保存天數、錄音同意文字版本、專有名詞詞庫、AI 服務條款、試用帳號上限;稽核紀錄
@@ -35,7 +36,7 @@ export default function AdminSettings() {
   const [term, setTerm] = useState('');
   const [filter, setFilter] = useState<AuditType | 'core'>('core');
 
-  const audit = s.audit.filter((a) => (filter === 'core' ? a.type === 'consent' || a.type === 'confirm' || a.type === 'export' : a.type === filter)).slice(0, 100);
+  const audit = s.audit.filter((a) => (filter === 'core' ? a.type === 'consent' || a.type === 'confirm' || a.type === 'export' || a.type === 'correct' : a.type === filter)).slice(0, 100);
 
   const saveConsent = () => {
     if (consent.trim() === st.consentText) return;
@@ -165,7 +166,7 @@ export default function AdminSettings() {
 
       <Panel title="稽核紀錄">
         <Row style={{ flexWrap: 'wrap', marginBottom: SP.md }}>
-          <Chip label="錄音同意+確認入庫+匯出" tone={filter === 'core' ? 'orange' : 'gray'} onPress={() => setFilter('core')} style={{ height: 30, paddingHorizontal: 12 }} />
+          <Chip label="錄音同意+確認入庫+匯出+更正" tone={filter === 'core' ? 'orange' : 'gray'} onPress={() => setFilter('core')} style={{ height: 30, paddingHorizontal: 12 }} />
           {(Object.keys(AUDIT_LABEL) as AuditType[]).map((k) => (
             <Chip key={k} label={AUDIT_LABEL[k]} tone={filter === k ? 'orange' : 'gray'} onPress={() => setFilter(k)} style={{ height: 30, paddingHorizontal: 12 }} />
           ))}

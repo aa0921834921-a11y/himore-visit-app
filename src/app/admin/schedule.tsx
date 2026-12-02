@@ -7,6 +7,7 @@ import { GlassSegment, GlassSelect, GlowChip, OrangeChip } from '../../component
 import { NineImage } from '../../components/NineImage';
 import { Sheet } from '../../components/Sheet';
 import { ScheduleSheet } from '../../components/ScheduleSheet';
+import { PANEL_W, useAssistantPanelOpen } from '../../components/assistant/AssistantPanel';
 import { confirmDialog } from '../../components/Dialog';
 import { CAL, HOME_UI, LIST, RUI } from '../../assets';
 import { C, SP, T } from '../../theme';
@@ -79,10 +80,13 @@ export default function AdminCalendar() {
   const [selDay, setSelDay] = useState(today);
   const [hover, setHover] = useState('');
   const { width: winW } = useWindowDimensions();
+  const aiPanel = useAssistantPanelOpen();
   // 週/日檢視依視窗寬度排滿(側邊欄 250、頁面內距、右側詳細面板 330),不夠才左右捲動
   // 日檢視的時間軸需要寬度,右側詳細面板改放到下方
-  const sideRight = wide && mode !== 'day';
-  const innerW = sideRight ? winW - 250 - 56 - 346 - 44 : wide ? winW - 250 - 56 - 44 : winW - 32 - 58;
+  // AI 助理側欄打開時讓出寬度;主畫面太窄就把右側詳細面板改放到下方
+  const avail = winW - (wide && aiPanel ? PANEL_W : 0);
+  const sideRight = wide && mode !== 'day' && avail - 250 - 56 >= 980;
+  const innerW = sideRight ? avail - 250 - 56 - 346 - 44 : wide ? avail - 250 - 56 - 44 : winW - 32 - 58;
   const colW = Math.max(88, Math.floor((innerW - NAME_W - 4) / 7));
   const [sheet, setSheet] = useState<{
     key: number;

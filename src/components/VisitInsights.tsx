@@ -5,6 +5,7 @@ import { Sheet } from './Sheet';
 import { C, R, SP, T } from '../theme';
 import { CATEGORIES, FIELD_LABEL, GENERAL_NOTES, INFO_STATUS_LABEL, TARGET_LABEL } from '../store/options';
 import { categoriesOf, visitKindOf } from '../store/selectors';
+import { CorrectionNote } from './CorrectionNote';
 import { isAcceptedUpdate } from '../store/actions';
 import { uid } from '../lib/util';
 import type { AnalysisResult, CategoryItem, CategoryKey, InfoStatus, ProfileUpdate, UpdateTarget, Visit } from '../types';
@@ -119,6 +120,7 @@ export function CategoryList({ v, editable, update, onSource, compact }: { v: Vi
               items.map((it) => (
                 <Pressable key={it.id} onPress={() => setEdit({ key: cat.key, item: it })} style={({ pressed }) => [styles.item, pressed && { opacity: 0.8 }]}>
                   <Txt size={T.small}>{it.text}</Txt>
+                  <CorrectionNote v={v} text={it.text} />
                   <Row style={{ flexWrap: 'wrap', marginTop: 4 }} gap={4}>
                     {it.aspect ? <Chip label={it.aspect} tone="gray" /> : null}
                     <Chip label={INFO_STATUS_LABEL[it.status]} tone={STATUS_TONE[it.status]} />

@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { PageTitle, Panel, useWide } from '../../../components/admin';
 import { Button, Chip, Field, KeyValue, Notice, Row, Txt } from '../../../components/ui';
 import { CoverageList } from '../../../components/Report';
+import { CorrectionNote } from '../../../components/CorrectionNote';
 import { CategoryList, ProfileUpdatesCard, VisitKindCard } from '../../../components/VisitInsights';
 import { AttachmentList } from '../../../components/Attachments';
 import { C, SP, T } from '../../../theme';
@@ -31,7 +32,7 @@ export default function AdminReview() {
   const left = (
     <View style={wide ? { flex: 1.2 } : undefined}>
       <Panel title="一、問題蒐集狀況">
-        <CoverageList r={r} />
+        <CoverageList r={r} v={v} />
       </Panel>
       <Panel title="二、拜訪摘要|七大資訊分類">
         {v.ai ? (
@@ -56,10 +57,13 @@ export default function AdminReview() {
               待辦事項
             </Txt>
             {r.outOfScope.todos.map((t, i) => (
-              <Txt key={i} size={T.small} style={{ marginTop: 2 }}>
-                ・{t.content}
-                {t.due ? `(${t.due})` : ''}
-              </Txt>
+              <View key={i}>
+                <Txt size={T.small} style={{ marginTop: 2 }}>
+                  ・{t.content}
+                  {t.due ? `(${t.due})` : ''}
+                </Txt>
+                <CorrectionNote v={v} text={t.content} />
+              </View>
             ))}
           </>
         ) : null}

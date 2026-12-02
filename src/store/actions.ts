@@ -500,6 +500,119 @@ export function deleteSchedule(id: string) {
   setState((s) => ({ ...s, schedules: s.schedules.filter((x) => x.id !== id) }));
 }
 
+// ---------- AI 助理:一句話更正 ----------
+
+export interface CorrectionInput {
+  visitId: string;
+  path: string;
+  label: string;
+  before: string;
+  after: string;
+  oldValue?: string;
+  newValue?: string;
+}
+
+/** 依路徑改掉 AI 整理結果裡的一句話(逐字稿不改);內容已經被別人改過(對不上 before)就不動 */
+function patchVisitText(v: Visit, it: CorrectionInput): Visit | null {
+  const ai = v.ai;
+  const [kind, a, b] = it.path.split('.');
+  const swap = <T,>(xs: T[] | undefined, get: (x: T) => string, set: (x: T) => T, id: (x: T) => string, key: string) => {
+    let hit = false;
+    const out = (xs || []).map((x) => {
+      if (id(x) !== key || get(x) !== it.before) return x;
+      hit = true;
+      return set(x);
+    });
+    return hit ? out : null;
+  };
+  if (kind === 'purpose') return v.purpose === it.before ? { ...v, purpose: it.after } : null;
+  if (!ai) return null;
+  if (kind === 'ai' && a === 'purpose') return ai.purpose === it.before ? { ...v, ai: { ...ai, purpose: it.after } } : null;
+  if (kind === 'cat') {
+    const k = a as keyof NonNullable<typeof ai.categories>;
+    const xs = swap(ai.categories?.[k], (x) => x.text, (x) => ({ ...x, text: it.after }), (x) => x.id, b);
+    return xs ? { ...v, ai: { ...ai, categories: { ...ai.categories, [k]: xs } } } : null;
+  }
+  if (kind === 'sum') {
+    const k = a as keyof typeof ai.summary;
+    return ai.summary[k]?.text === it.before ? { ...v, ai: { ...ai, summary: { ...ai.summary, [k]: { ...ai.summary[k], text: it.after } } } } : null;
+  }
+  if (kind === 'ans') {
+    const xs = swap(ai.answers, (x) => x.answer, (x) => ({ ...x, answer: it.after }), (x) => x.questionId, a);
+    return xs ? { ...v, ai: { ...ai, answers: xs } } : null;
+  }
+  if (kind === 'todo') {
+    const xs = swap(ai.todos, (x) => x.content, (x) => ({ ...x, content: it.after }), (x) => x.id, a);
+    return xs ? { ...v, ai: { ...ai, todos: xs } } : null;
+  }
+  if (kind === 'ins') {
+    const xs = swap(ai.insights, (x) => x.text, (x) => ({ ...x, text: it.after }), (x) => x.id, a);
+    return xs ? { ...v, ai: { ...ai, insights: xs } } : null;
+  }
+  if (kind === 'fact') {
+    const xs = swap(ai.facts, (x) => x.text, (x) => ({ ...x, text: it.after }), (x) => x.id, a);
+    return xs ? { ...v, ai: { ...ai, facts: xs } } : null;
+  }
+  if (kind === 'pu') {
+    const xs = swap(ai.profileUpdates, (x) => x.value, (x) => ({ ...x, value: it.after }), (x) => x.id, a);
+    return xs ? { ...v, ai: { ...ai, profileUpdates: xs } } : null;
+  }
+  return null;
+}
+
+/**
+ * 套用 AI 助理的更正(使用者在確認卡片勾選、按「確認修改」後才呼叫)
+ * - 已入庫的紀錄也可以改,但每一處都留下修改紀錄(報告標「業務更正」),並寫入稽核紀錄
+ * - 已入庫的待辦清單同步改掉
+ * 回傳實際改到的數量
+ */
+export function applyCorrections(items: CorrectionInput[]): number {
+  const s = getState();
+  const at = nowIso();
+  const by = s.sessionUserId || '';
+  let done = 0;
+  const applied: CorrectionInput[] = [];
+  const visits = s.visits.map((v) => {
+    const mine = items.filter((i) => i.visitId === v.id);
+    if (!mine.length) return v;
+    let cur = v;
+    const ok: CorrectionInput[] = [];
+    for (const it of mine) {
+      const next = patchVisitText(cur, it);
+      if (next) {
+        cur = next;
+        ok.push(it);
+      }
+    }
+    if (!ok.length) return v;
+    done += ok.length;
+    applied.push(...ok);
+    return {
+      ...cur,
+      corrections: [...(cur.corrections || []), ...ok.map((it) => ({ id: uid('cor'), path: it.path, label: it.label, before: it.before, after: it.after, oldValue: it.oldValue, newValue: it.newValue, by, at }))],
+      updatedAt: at,
+    };
+  });
+  if (!done) return 0;
+  const todoFix = applied.filter((i) => i.path.startsWith('todo.'));
+  setState((st) => ({
+    ...st,
+    visits,
+    todos: todoFix.length ? st.todos.map((t) => {
+      const it = todoFix.find((i) => i.visitId === t.visitId && i.before === t.content);
+      return it ? { ...t, content: it.after } : t;
+    }) : st.todos,
+  }));
+  const byVisit = new Map<string, CorrectionInput[]>();
+  applied.forEach((i) => byVisit.set(i.visitId, [...(byVisit.get(i.visitId) || []), i]));
+  byVisit.forEach((xs, vid) => {
+    const v = s.visits.find((x) => x.id === vid);
+    const vals = Array.from(new Set(xs.map((x) => (x.oldValue && x.newValue ? `${x.oldValue}→${x.newValue}` : '')).filter(Boolean)));
+    audit('correct', `AI 助理更正 ${v?.code || vid}${v?.status === 'confirmed' ? '(已入庫)' : ''}:${xs.length} 處${vals.length ? `,${vals.join('、')}` : ''}`, { visitId: vid, customerId: v?.customerId });
+  });
+  return done;
+}
+
 export function upsertUser(u: Partial<User> & { name: string; account: string }) {
   setState((s) => {
     if (u.id && s.users.some((x) => x.id === u.id)) {

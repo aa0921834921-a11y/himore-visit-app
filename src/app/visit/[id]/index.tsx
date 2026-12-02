@@ -17,6 +17,7 @@ import {
 import { SegmentList } from "../../../components/SourceSheet";
 import { AttachmentList } from "../../../components/Attachments";
 import { CategoryList, VisitKindCard } from "../../../components/VisitInsights";
+import { CorrectionNote } from "../../../components/CorrectionNote";
 import { C, SP, T } from "../../../theme";
 import { showToast, useAppState } from "../../../store/store";
 import {
@@ -158,15 +159,14 @@ export default function VisitDetail() {
             <>
               <SectionTitle title="待辦" />
               {todos.map((t) => (
-                <Txt
-                  key={t.id}
-                  style={{ marginBottom: 4 }}
-                  color={t.done ? C.text3 : C.text}
-                >
-                  ・{t.content}
-                  {t.due ? `(${fmtShortDate(t.due)})` : ""}
-                  {t.done ? "(已完成)" : ""}
-                </Txt>
+                <View key={t.id} style={{ marginBottom: 4 }}>
+                  <Txt color={t.done ? C.text3 : C.text}>
+                    ・{t.content}
+                    {t.due ? `(${fmtShortDate(t.due)})` : ""}
+                    {t.done ? "(已完成)" : ""}
+                  </Txt>
+                  <CorrectionNote v={v} text={t.content} />
+                </View>
               ))}
             </>
           ) : null}
@@ -194,6 +194,7 @@ export default function VisitDetail() {
                 <Txt size={T.small} color={C.text2} style={{ marginTop: 4 }}>
                   {x.answer || x.reason || "—"}
                 </Txt>
+                <CorrectionNote v={v} text={x.answer} />
               </Card>
             );
           })

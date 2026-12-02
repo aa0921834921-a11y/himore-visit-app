@@ -120,6 +120,7 @@ async function runJob<T>(
   path: string,
   body: FormData | object,
   onProgress?: (m: string) => void,
+  pollMs = 2500,
 ): Promise<T> {
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   const { job_id } = await req<{ job_id: string }>(
@@ -135,7 +136,7 @@ async function runJob<T>(
   const until = Date.now() + 3 * 60 * 60 * 1000;
   let errors = 0;
   while (Date.now() < until) {
-    await sleep(2500);
+    await sleep(pollMs);
     try {
       const j = await req<{
         status: string;
@@ -668,4 +669,27 @@ export async function remoteCompanyLookup(
     if (e instanceof Error && /HTTP 40[45]/.test(e.message)) throw new Error('AI 伺服器版本較舊(需 v0.3.1 以上),更新後才能上網查詢公司資料');
     throw e;
   }
+}
+
+/** AI 助理:交給 AI 伺服器的語言模型(理解問題、回答、週報、篩選客戶);對話要快,每 1.2 秒問一次進度 */
+export async function remoteAssistantJob<T>(body: object, onProgress?: (m: string) => void): Promise<T> {
+  const cfg = serverConfig();
+  if (!cfg) throw new Error("尚未設定 AI 伺服器");
+  try {
+    return await runJob<T>(cfg, "/jobs/assistant", body, onProgress, 1200);
+  } catch (e) {
+    if (e instanceof Error && /Not Found|HTTP 404/.test(e.message)) throw new Error("AI 伺服器版本太舊,還沒有 AI 助理功能,請更新 server.py 和 assistant.py");
+    throw e;
+  }
+}
+
+/** AI 助理的語音輸入:一小段錄音轉成文字(不做語者分離) */
+export async function remoteTranscribeShort(uri: string, onProgress?: (m: string) => void): Promise<string> {
+  const cfg = serverConfig();
+  if (!cfg) throw new Error("示範模式不能語音輸入,請用打字(或手機鍵盤的語音輸入)");
+  const segs = await transcribeAudio({ ...cfg, diarization: false }, uri, onProgress);
+  return segs
+    .map((x) => x.text)
+    .join("")
+    .trim();
 }

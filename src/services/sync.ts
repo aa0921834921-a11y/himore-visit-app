@@ -582,11 +582,59 @@ export function fileUrl(id: string): string {
 }
 
 /** 管理者下載 ZIP 的網址 */
-export function exportZipUrl(q: { owner?: string; customer?: string; from?: string; to?: string; audio?: boolean }): string {
+export interface ExportQuery {
+  owner?: string;
+  customer?: string;
+  customers?: string[]; // 多家客戶(AI 助理)
+  visits?: string[]; // 指定哪幾次拜訪(AI 助理)
+  from?: string;
+  to?: string;
+  audio?: boolean;
+  kinds?: ('audio' | 'photo' | 'file' | 'report')[]; // 只打包某些內容(AI 助理)
+  name?: string; // 壓縮檔檔名
+}
+
+function exportParams(q: ExportQuery): Record<string, string> {
+  return {
+    owner: q.owner || '',
+    customer: q.customer || '',
+    customers: (q.customers || []).join(','),
+    visits: (q.visits || []).join(','),
+    date_from: q.from || '',
+    date_to: q.to || '',
+    include_audio: q.audio === false ? '0' : '1',
+    kinds: (q.kinds || []).join(','),
+  };
+}
+
+export function exportZipUrl(q: ExportQuery): string {
   const cfg = serverConfig();
   if (!cfg) return '';
-  const p = new URLSearchParams({ key: cfg.key, token: meta.token || '', owner: q.owner || '', customer: q.customer || '', date_from: q.from || '', date_to: q.to || '', include_audio: q.audio === false ? '0' : '1' });
+  const p = new URLSearchParams({ key: cfg.key, token: meta.token || '', ...exportParams(q), name: q.name || '' });
   return `${cfg.url}/data/export.zip?${p.toString()}`;
+}
+
+export interface ExportPreview {
+  visits: number;
+  audio: number;
+  photo: number;
+  file: number;
+  bytes: number;
+  report: boolean;
+  keep_days?: number;
+  expired: { visit_id: string; code: string; date: string; customer: string }[];
+}
+
+/** 打包前先問伺服器有幾個檔案、多大、哪些錄音已過保存期限(AI 助理的檔案卡片) */
+export async function exportPreview(q: ExportQuery): Promise<ExportPreview> {
+  const cfg = serverConfig();
+  if (!cfg || !meta.token) throw new Error('尚未連上中央資料伺服器');
+  try {
+    return await call<ExportPreview>(cfg, `/data/export_preview?${new URLSearchParams(exportParams(q)).toString()}`);
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 404) throw new Error('AI 伺服器版本太舊,還不能依條件打包檔案,請更新 data_store.py');
+    throw e;
+  }
 }
 
 /** 變更自己的密碼(伺服器模式) */

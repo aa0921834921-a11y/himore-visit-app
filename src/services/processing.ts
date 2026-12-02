@@ -3,10 +3,10 @@ import { canUpload, getState, showToast } from '../store/store';
 import { patchVisit, updateSettings } from '../store/actions';
 import { customerById, setById, visitQuestionItems } from '../store/selectors';
 import { sleep } from '../lib/util';
-import { checkServer, serverConfig } from './ai/remote';
+import { checkServer, serverConfig, takeAudioIssue } from './ai/remote';
 import { setModelHealth, taskInfo, visitTasks } from './ai/models';
 import type { AiTask } from '../types';
-import { isActive as syncActive, syncSoon, uploadVisitFiles } from './sync';
+import { isActive as syncActive, mediaUri, syncSoon, uploadVisitFiles } from './sync';
 
 // 處理流程:上傳 → 轉文字 → 整理重點 → 題庫比對。依實際狀態更新,業務可離開頁面,完成後跳出提示。
 // 「上傳」:有中央資料伺服器時,把錄音、照片、檔案傳到伺服器(其他裝置與管理者才看得到);
@@ -63,12 +63,15 @@ export async function runPipeline(visitId: string): Promise<void> {
         await sleep(1100);
       }
     }
+    takeAudioIssue();
+    const vv = v;
     const segments = await ai.transcribe({
       onProgress: note,
       source: v.source,
-      audioUri: v.raw.audioUri,
+      // 已上傳到中央資料伺服器的錄音,本機讀不到時(例如網頁重新整理過)改用伺服器上的檔案
+      audioUri: mediaUri(vv, v.raw.audioUri),
       audioDurationMs: v.raw.audioDurationMs,
-      audioParts: v.raw.audioParts,
+      audioParts: v.raw.audioParts?.map((p) => ({ ...p, uri: mediaUri(vv, p.uri) || p.uri })),
       text: v.raw.text,
       dictation: v.raw.dictation,
       questions: s.questions,
@@ -78,7 +81,7 @@ export async function runPipeline(visitId: string): Promise<void> {
     });
     if (mock) await sleep(v.source === 'text' ? 500 : 1600);
     patchVisit(visitId, (x) => ({ ...x, stageNote: undefined, raw: { ...x.raw, segments } }));
-    if (!segments.length) throw new Error('沒有轉出任何文字,請確認錄音有聲音或補充文字後重試');
+    if (!segments.length) throw new Error(`沒有轉出任何文字。${takeAudioIssue() || '請確認錄音有聲音,或回到補充資料加上文字後重試'}`);
 
     // 3 整理重點(語音、照片、文件都完成了,接下來交給語言模型)
     patchVisit(visitId, (x) => ({ ...x, stage: 3, aiTask: 'llm', aiDone: visitTasks(x).filter((t) => t !== 'llm') }));

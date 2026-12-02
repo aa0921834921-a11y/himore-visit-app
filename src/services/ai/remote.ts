@@ -170,7 +170,15 @@ async function fileForm(
 ): Promise<FormData> {
   const fd = new FormData();
   if (Platform.OS === "web") {
-    const blob = await (await fetch(uri)).blob();
+    let blob: Blob;
+    try {
+      blob = await (await fetch(uri)).blob();
+    } catch {
+      // 網頁匯入的檔案只在這次開啟期間有效:重新整理或關掉分頁後就讀不到了
+      throw new Error(
+        `讀不到這台裝置上的檔案「${name}」。網頁重新整理或關掉後,匯入的檔案需要重新選擇:請刪除這筆紀錄後重新匯入`,
+      );
+    }
     // 網頁錄音的副檔名依實際格式(iPhone Safari 是 mp4,Chrome 是 webm)
     const real = blob.type.includes("mp4")
       ? "m4a"
@@ -226,13 +234,28 @@ async function transcribeAudio(
   const fd = await fileForm(uri, name, mime, {
     diarization: cfg.diarization ? "1" : "0",
   });
-  const r = await runJob<{ segments: TSeg[] }>(
+  const r = await runJob<{ segments: TSeg[]; duration?: number }>(
     cfg,
     "/jobs/transcribe",
     fd,
     onProgress,
   );
+  if (!r.segments?.length) {
+    const d = Math.round(r.duration || 0);
+    audioIssue =
+      d < 1
+        ? "AI 伺服器收到的錄音是空的(長度 0 秒),可能是檔案沒有讀到或格式不支援。請刪除這筆後重新匯入,或回到補充資料改用文字"
+        : `AI 伺服器收到 ${d >= 60 ? `${Math.floor(d / 60)} 分 ${d % 60} 秒` : `${d} 秒`}的錄音,但沒有辨識出說話內容。可能是錄音沒有聲音、音量太小,或麥克風沒有收到聲音(電腦沒有麥克風時也會這樣)`;
+  }
   return r.segments || [];
+}
+
+/** 最近一次語音轉文字「沒有轉出內容」的原因(處理失敗時顯示給業務) */
+let audioIssue = "";
+export function takeAudioIssue(): string {
+  const x = audioIssue;
+  audioIssue = "";
+  return x;
 }
 
 async function extractAttachment(

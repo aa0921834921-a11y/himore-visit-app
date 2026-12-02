@@ -10,7 +10,9 @@ import type { AiTask } from '../../../types';
 import { Loader } from '../../../components/Loader';
 import { goBack } from '../../../lib/nav';
 import { C, SP, T } from '../../../theme';
-import { useAppState, useOnline } from '../../../store/store';
+import { showToast, useAppState, useOnline } from '../../../store/store';
+import { discardDraft } from '../../../store/actions';
+import { confirmDialog } from '../../../components/Dialog';
 import { customerById, visitById } from '../../../store/selectors';
 import { retryVisit, runPipeline } from '../../../services/processing';
 import { taskInfo, visitTasks } from '../../../services/ai/models';
@@ -157,8 +159,26 @@ export default function Processing() {
       {waitingNet ? <Notice tone="yellow" icon="offline" text={online ? '準備上傳…' : '目前離線。紀錄已存在手機,恢復連線後會自動上傳並繼續處理。'} /> : null}
       {failed ? (
         <>
-          <Notice tone="red" text={`處理失敗,請重試。內容已保存在手機中。${v.error ? `(${v.error})` : ''}`} />
+          <Notice tone="red" text={`處理失敗,內容已保存在手機中。${v.error ? `\n原因:${v.error}` : ''}`} />
           <Button title="重試" onPress={() => retryVisit(v.id)} />
+          <Button title="回到補充資料(加文字或檔案後重新整理)" variant="secondary" style={{ marginTop: SP.sm }} onPress={() => router.push(`/visit/${v.id}/supplement`)} />
+          <Button
+            title="刪除這筆紀錄"
+            variant="danger"
+            style={{ marginTop: SP.sm }}
+            onPress={async () => {
+              const ok = await confirmDialog({
+                title: '刪除這筆拜訪紀錄?',
+                message: `${c?.name || '未指定客戶'}・${v.code}\n錄音、文字與補充資料都會刪除,無法復原。行程會保留,可以重新開始記錄。`,
+                ok: '刪除',
+                danger: true,
+              });
+              if (!ok) return;
+              discardDraft(v.id);
+              showToast('已刪除這筆紀錄', 'success');
+              router.replace('/home');
+            }}
+          />
         </>
       ) : null}
       <View style={{ height: SP.lg }} />

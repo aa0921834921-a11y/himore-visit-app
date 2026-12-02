@@ -62,6 +62,12 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
     l.setAttribute("sizes", sizes);
     document.head.appendChild(l);
   }
+  // 不讓畫面上的文字被選取反白(手機長按、電腦拖曳都不會變藍);輸入框照常可以選取、複製、貼上
+  const noSelect = document.createElement("style");
+  noSelect.textContent =
+    "*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}" +
+    "input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}";
+  document.head.appendChild(noSelect);
   // 從主畫面圖示打開時用全螢幕(像 App 一樣),不會出現瀏覽器的網址列和下方工具列
   const man = document.createElement("link");
   man.rel = "manifest";

@@ -81,7 +81,7 @@ export function ChatView({
         </ScrollView>
         <InputBar busy={chat.busy} bottomPad={bottomPad} admin={!!isAdmin} />
         <Sheet visible={!!full} onClose={() => setFull(null)} title={full?.title} center maxHeight="88%">
-          <Txt selectable style={{ lineHeight: 24 }}>
+          <Txt style={{ lineHeight: 24 }}>
             {full?.text}
           </Txt>
         </Sheet>

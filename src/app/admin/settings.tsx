@@ -3,11 +3,12 @@ import { View } from 'react-native';
 import { router } from 'expo-router';
 import { AdminTable, PageTitle, Panel, useWide } from '../../components/admin';
 import { Button, Checkbox, Chip, Field, Row, Toggle, Txt } from '../../components/ui';
-import { confirmDialog } from '../../components/Dialog';
+import { alertDialog, confirmDialog } from '../../components/Dialog';
 import { C, SP, T } from '../../theme';
 import { resetDemoData, showToast, useAppState } from '../../store/store';
 import { userById } from '../../store/selectors';
 import { updateSettings } from '../../store/actions';
+import { loadDemoScenario } from '../../store/demoScenario';
 import { ai } from '../../services/ai';
 import { IntegrationPanel } from '../../components/IntegrationPanel';
 import { CustomerOptionsPanel } from '../../components/OptionsPanel';
@@ -146,6 +147,31 @@ export default function AdminSettings() {
                 </View>
                 <Toggle value={st.simulateFailureNext} onChange={(v) => updateSettings({ simulateFailureNext: v })} />
               </Row>
+              <View style={{ marginBottom: SP.md }}>
+                <Txt>專題 Demo 資料</Txt>
+                <Txt size={T.small} color={C.text3} style={{ marginBottom: SP.sm }}>
+                  加入 8 家示範客戶、過去兩週已入庫的拜訪紀錄、這週的行程與待辦,讓行事曆、拜訪紀錄與 AI 助理有內容可展示。原有資料會保留;再按一次會把示範資料的日期更新成今天。
+                </Txt>
+                <Button
+                  title="載入專題 Demo 資料"
+                  small
+                  full={false}
+                  onPress={async () => {
+                    const ok = await confirmDialog({
+                      title: '載入專題 Demo 資料?',
+                      message: '主角:業務王大明(wang)、林志偉(lin),主管陳美玲(admin)。\n日期以今天往前、往後推算;有中央資料伺服器時會同步到所有裝置。',
+                      ok: '載入',
+                    });
+                    if (!ok) return;
+                    try {
+                      const r = loadDemoScenario();
+                      showToast(`已載入:客戶 ${r.customers} 家、拜訪 ${r.visits} 筆、行程 ${r.schedules} 筆`, 'success');
+                    } catch (e) {
+                      alertDialog('無法載入', e instanceof Error ? e.message : String(e));
+                    }
+                  }}
+                />
+              </View>
               <Button
                 title="重設為示範資料"
                 variant="danger"

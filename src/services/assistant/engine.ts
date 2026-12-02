@@ -105,6 +105,13 @@ export async function runAssistant(message: string, history: { role: string; tex
     fixedCustomers = customerIds || pending.customerIds;
     message = pending.message;
   } else {
+    // 「/all」「/help」這類指令、或只打了幾個英文字母:不送去理解,直接說明可以怎麼問
+    // (否則語言模型會沿用上一題的客戶,回答上一題的內容)
+    const m = message.trim();
+    if (/^[/\uFF0F]/.test(m)) {
+      return /^[/\uFF0F]\s*(help|h|\?|\uFF1F|說明|幫助|指令)?\s*$/i.test(m) ? helpReply(sc.isAdmin) : helpReply(sc.isAdmin, 'AI 助理不用打指令,直接用一句話說你要做什麼就好。');
+    }
+    if (!/[\u4e00-\u9fff\d]/.test(m) && m.length <= 6) return helpReply(sc.isAdmin, '我不太確定你要做什麼,可以這樣問:');
     onProgress('理解問題中');
     intent = await llm.intent(message, history, sc.isAdmin, onProgress);
   }
@@ -187,7 +194,15 @@ async function ask(c: Ctx): Promise<Reply> {
     lines = (await c.llm.merge(question, all, c.onProgress)).lines;
   }
   const toRef = (v: Visit) => refOf(s, v, { withSales: sc.isAdmin && multiSales, withCustomer: multiCust });
-  const out: Line[] = lines.map((l) => ({ text: l.text, refs: uniqRefs((l.refs || []).map((r) => byTag.get(String(r).toUpperCase())).filter((v): v is Visit => !!v).map(toRef)) }));
+  const out: Line[] = lines.map((l) => ({
+    text: l.text,
+    refs: uniqRefs(
+      (l.refs || [])
+        .map((r) => byTag.get(String(r).toUpperCase()))
+        .filter((v): v is Visit => !!v)
+        .map(toRef),
+    ),
+  }));
   const blocks: Block[] = [];
   if (!out.length) blocks.push(text(`${where ? `${where}的 ` : ''}${used.length} 筆拜訪紀錄裡,沒有提到這件事。`));
   else blocks.push({ kind: 'lines', title: `${where ? `${where}・` : ''}根據 ${used.length} 筆拜訪紀錄:`, lines: out, refs: uniqRefs(out.flatMap((l) => l.refs)) });
@@ -229,14 +244,15 @@ async function findCustomers(c: Ctx): Promise<Reply> {
       const u = byC.get(String(m.customer).toUpperCase());
       if (!u || found.has(u.cu.id)) continue;
       const vmap = new Map(u.vs.map((x) => [x.tag, x.v]));
-      const refs = (m.refs || []).map((t) => vmap.get(String(t).toUpperCase())).filter((v): v is Visit => !!v).map((v) => refOf(s, v, { withSales: sc.isAdmin }));
+      const refs = (m.refs || [])
+        .map((t) => vmap.get(String(t).toUpperCase()))
+        .filter((v): v is Visit => !!v)
+        .map((v) => refOf(s, v, { withSales: sc.isAdmin }));
       found.set(u.cu.id, { customerId: u.cu.id, name: shortCustomer(u.cu.name), reason: m.reason, refs });
     }
   }
   const items = [...found.values()];
-  const blocks: Block[] = items.length
-    ? [text(`找到 ${items.length} 家符合「${topic}」的客戶:`), { kind: 'customers', items }]
-    : [text(`查了 ${usedPool.length} 家客戶,沒有找到符合「${topic}」的。`)];
+  const blocks: Block[] = items.length ? [text(`找到 ${items.length} 家符合「${topic}」的客戶:`), { kind: 'customers', items }] : [text(`查了 ${usedPool.length} 家客戶,沒有找到符合「${topic}」的。`)];
   if (pool.length > LIMIT) blocks.push(text(`客戶很多,只查了前 ${LIMIT} 家;可以加上期間或業務縮小範圍。`, 'muted'));
   return reply(blocks);
 }
@@ -271,7 +287,15 @@ async function weekly(c: Ctx): Promise<Reply> {
     return xs
       .filter((x) => x.text && !seen.has(x.text) && seen.add(x.text))
       .slice(0, cap)
-      .map((x) => ({ text: x.text, refs: uniqRefs((x.refs || []).map((t) => byTag.get(String(t).toUpperCase())).filter((v): v is Visit => !!v).map(toRef)) }));
+      .map((x) => ({
+        text: x.text,
+        refs: uniqRefs(
+          (x.refs || [])
+            .map((t) => byTag.get(String(t).toUpperCase()))
+            .filter((v): v is Visit => !!v)
+            .map(toRef),
+        ),
+      }));
   };
 
   // 程式整理的部分:拜訪了哪些客戶、下週行程、未完成待辦(不需要語言模型)
@@ -294,7 +318,12 @@ async function weekly(c: Ctx): Promise<Reply> {
       .filter((x) => x.status !== 'cancelled' && x.date >= f(a) && x.date <= f(b) && (!owners.length || owners.includes(x.salesId)))
       .sort((p, q) => (p.date + p.time).localeCompare(q.date + q.time))
       .slice(0, 10)
-      .forEach((x) => next.push({ text: `${mdOf(x.date)} ${x.time} ${shortCustomer(customerById(s, x.customerId)?.name)}${x.purpose ? `:${x.purpose}` : ''}${sc.isAdmin && owners.length !== 1 ? `(${userById(s, x.salesId)?.name || ''})` : ''}`, refs: [] }));
+      .forEach((x) =>
+        next.push({
+          text: `${mdOf(x.date)} ${x.time} ${shortCustomer(customerById(s, x.customerId)?.name)}${x.purpose ? `:${x.purpose}` : ''}${sc.isAdmin && owners.length !== 1 ? `(${userById(s, x.salesId)?.name || ''})` : ''}`,
+          refs: [],
+        }),
+      );
   }
   const custIds = new Set(visits.map((v) => v.customerId));
   const todos: Line[] = s.todos
@@ -346,7 +375,8 @@ function contentLines(s: AppState, v: Visit, k: ContentKey): string[] {
     return segs.length ? segs : (v.raw.supplements || []).filter((x) => x.kind === 'dictation' && x.text.trim()).map((x) => x.text.trim());
   }
   if (k === 'transcript') return (v.raw.segments || []).map((g) => `${g.speaker ? `${g.speaker}:` : ''}${g.text}`);
-  if (k === 'answers') return (ai?.answers || []).map((a) => `${questionById(s, a.questionId)?.code || ''} ${questionById(s, a.questionId)?.text || '題目'}:${a.answer || answerStatusLabel(a.status)}`);
+  if (k === 'answers')
+    return (ai?.answers || []).map((a) => `${questionById(s, a.questionId)?.code || ''} ${questionById(s, a.questionId)?.text || '題目'}:${a.answer || answerStatusLabel(a.status)}`);
   if (k === 'todos') return (ai?.todos || []).filter((t) => t.keep && t.content.trim()).map((t) => `${t.content}${t.due ? `(${t.due})` : ''}`);
   const cats = categoriesOf(v);
   if (k === 'summary') return Object.entries(cats).flatMap(([ck, items]) => (items || []).map((it) => `【${CAT[ck]}】${it.text}`));
@@ -404,7 +434,8 @@ async function exportFiles(c: Ctx): Promise<Reply> {
   }
   const visits = selectVisits(sc, { customerIds: c.customerIds, salesIds: c.salesIds, period: c.period, statuses: ['confirmed', 'pending_confirm', 'processing', 'failed'] });
   if (!visits.length) return reply([text(`${scopeLabel(c)}沒有拜訪紀錄。`)]);
-  const q = visits.length <= 150 ? { visits: visits.map((v) => v.id) } : { customers: c.customerIds, from: c.period?.from, to: c.period?.to, owner: c.salesIds.length === 1 ? c.salesIds[0] : undefined };
+  const q =
+    visits.length <= 150 ? { visits: visits.map((v) => v.id) } : { customers: c.customerIds, from: c.period?.from, to: c.period?.to, owner: c.salesIds.length === 1 ? c.salesIds[0] : undefined };
   c.onProgress('計算檔案數量中');
   const pv = await exportPreview({ ...q, kinds: files });
   const custLabel = c.customerIds.length ? c.customerIds.map((id) => shortCustomer(customerById(s, id)?.name)).join('、') : c.salesIds.map((id) => userById(s, id)?.name).join('、');
@@ -423,13 +454,17 @@ async function exportFiles(c: Ctx): Promise<Reply> {
   const d = new Date();
   const mmdd = `${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   const base = `${custLabel || (c.period ? periodShort(c.period).replace(/\//g, '') : '拜訪')}_${what}_${mmdd}`.replace(/[\\/:*?"<>|\s、]/g, '');
-  const parts = [`${pv.visits} 筆拜訪`, pv.audio && `${pv.audio} 個錄音`, pv.photo && `${pv.photo} 張照片`, pv.file && `${pv.file} 個附件`, pv.report && '含報告摘要', pv.bytes && `約 ${fmtBytes(pv.bytes)}`].filter(Boolean);
+  const parts = [
+    `${pv.visits} 筆拜訪`,
+    pv.audio && `${pv.audio} 個錄音`,
+    pv.photo && `${pv.photo} 張照片`,
+    pv.file && `${pv.file} 個附件`,
+    pv.report && '含報告摘要',
+    pv.bytes && `約 ${fmtBytes(pv.bytes)}`,
+  ].filter(Boolean);
   const url = exportZipUrl({ ...q, kinds: files, name: base });
   const found = [pv.audio && `${pv.audio} 個錄音檔`, pv.photo && `${pv.photo} 張照片`, pv.file && `${pv.file} 個附件`].filter(Boolean).join('、');
-  return reply([
-    text(`找到 ${pv.visits} 筆拜訪${found ? `、${found}` : ''},已準備好壓縮檔:`),
-    { kind: 'file', filename: `${base}.zip`, summary: parts.join('・'), warn: expiredWarn, url },
-  ]);
+  return reply([text(`找到 ${pv.visits} 筆拜訪${found ? `、${found}` : ''},已準備好壓縮檔:`), { kind: 'file', filename: `${base}.zip`, summary: parts.join('・'), warn: expiredWarn, url }]);
 }
 
 // ---------------------------------------------------------------- 5 一句話更正
@@ -437,6 +472,7 @@ async function exportFiles(c: Ctx): Promise<Reply> {
 const NUM = /(\d[\d,]*(?:\.\d+)?)(\s*)(萬元|萬|億元|億|千元|千|元|台|部|噸|[Tt](?![a-zA-Z])|人|位|個月|個|組|套|片|顆|%|%|天|週|月)?/g;
 const MONEY_UNITS = /^(萬元|萬|億元|億|千元|千|元)$/;
 const GENERIC_MONEY = /^(金額|價錢|錢|費用|數字)$/;
+const MONEY_FIELD = /預算|報價|價格|售價|單價|價錢|金額|費用/;
 const FIELD_ALIAS: Record<string, string[]> = {
   預算: ['預算'],
   報價: ['報價', '價格', '售價', '單價'],
@@ -537,6 +573,11 @@ function findHits(cands: TextRef[], field: string, oldV: string, newV: string): 
   if (!/\d/.test(newV)) return hits; // 不是數字的更正(例如人名)要說原本的值
   const generic = GENERIC_MONEY.test(field);
   const keys = FIELD_ALIAS[field] || [field];
+  // 只換單位相符的數字:「預算 8 台約 300 萬」改成 320 萬時,要換的是「300 萬」不是「8 台」
+  const newUnit = tokens(newV)[0]?.unit || '';
+  const moneyField = MONEY_FIELD.test(field);
+  const fits = (t: Tok) =>
+    newUnit ? (MONEY_UNITS.test(newUnit) ? MONEY_UNITS.test(t.unit) : unitEq(t.unit, newUnit) || (newUnit === '噸' && /^[Tt]$/.test(t.unit))) : !moneyField || !t.unit || MONEY_UNITS.test(t.unit);
   for (const r of cands) {
     const ts = tokens(r.text);
     if (!ts.length) continue;
@@ -545,11 +586,12 @@ function findHits(cands: TextRef[], field: string, oldV: string, newV: string): 
     else {
       const unitField = keys.filter((k) => k.length === 1); // 台、噸:看單位
       const words = keys.filter((k) => k.length > 1);
+      const pool = ts.filter(fits);
       for (const w of words) {
         const at = r.text.indexOf(w);
         if (at < 0) continue;
-        const after = ts.find((t) => t.start >= at + w.length && t.start - (at + w.length) <= 16);
-        const before = [...ts].reverse().find((t) => t.end <= at && at - t.end <= 10);
+        const after = pool.find((t) => t.start >= at + w.length && t.start - (at + w.length) <= 16);
+        const before = [...pool].reverse().find((t) => t.end <= at && at - t.end <= 10);
         tk = after || before;
         if (tk) break;
       }
@@ -583,12 +625,22 @@ async function correct(c: Ctx): Promise<Reply> {
     for (const r of cands) {
       for (const t of tokens(r.text).filter((x) => MONEY_UNITS.test(x.unit))) {
         const k = r.text.slice(t.start, t.end).trim();
-        if (!seen.has(k)) seen.set(k, r.text.slice(Math.max(0, t.start - 6), t.start).replace(/[,,;:]/g, '').trim());
+        if (!seen.has(k))
+          seen.set(
+            k,
+            r.text
+              .slice(Math.max(0, t.start - 6), t.start)
+              .replace(/[,,;:]/g, '')
+              .trim(),
+          );
       }
     }
     if (seen.size > 1) {
       return reply(
-        [text(`${where}的紀錄裡有 ${seen.size} 個金額,要改哪一個?`), { kind: 'choices', options: [...seen.entries()].slice(0, 6).map(([k, ctx]) => ({ label: `${k}${ctx ? `(${ctx})` : ''}`, patch: { old_value: k, customerIds: c.customerIds } })) }],
+        [
+          text(`${where}的紀錄裡有 ${seen.size} 個金額,要改哪一個?`),
+          { kind: 'choices', options: [...seen.entries()].slice(0, 6).map(([k, ctx]) => ({ label: `${k}${ctx ? `(${ctx})` : ''}`, patch: { old_value: k, customerIds: c.customerIds } })) },
+        ],
         { intent, message: c.message, customerIds: c.customerIds },
       );
     }
@@ -607,19 +659,17 @@ async function correct(c: Ctx): Promise<Reply> {
     return {
       visitId: vid,
       label: `${mdOf(visitDate(v))} ${shortCustomer(customerById(s, v.customerId)?.name)}${sc.isAdmin ? `・${userById(s, v.salesId)?.name || ''}` : ''}(${v.status === 'confirmed' ? '已入庫' : '未確認'})`,
-      items: hs.map(
-        (h): ConfirmItem => ({
-          id: uid('ci'),
-          visitId: vid,
-          path: h.ref.path,
-          label: h.ref.label,
-          before: h.ref.text,
-          after: h.after,
-          highlight: h.highlight,
-          checked: !onlyLatest || gi === 0,
-          oldValue: h.oldText,
-        }),
-      ),
+      items: hs.map((h): ConfirmItem => ({
+        id: uid('ci'),
+        visitId: vid,
+        path: h.ref.path,
+        label: h.ref.label,
+        before: h.ref.text,
+        after: h.after,
+        highlight: h.highlight,
+        checked: !onlyLatest || gi === 0,
+        oldValue: h.oldText,
+      })),
     };
   });
   const n = hits.length;
@@ -632,6 +682,13 @@ async function correct(c: Ctx): Promise<Reply> {
         : `${where}有 ${ordered.length} 次拜訪提到「${what}」,共 ${n} 個地方:`;
   return reply([
     text(lead),
-    { kind: 'confirm', id: uid('cf'), title: '確認修改', note: `逐字稿保留原話,不會修改${groups.some((g) => g.label.includes('已入庫')) ? ';已入庫的紀錄會標示「業務更正」' : ''}`, groups, status: 'pending' },
+    {
+      kind: 'confirm',
+      id: uid('cf'),
+      title: '確認修改',
+      note: `逐字稿保留原話,不會修改${groups.some((g) => g.label.includes('已入庫')) ? ';已入庫的紀錄會標示「業務更正」' : ''}`,
+      groups,
+      status: 'pending',
+    },
   ]);
 }

@@ -9,11 +9,32 @@ import { showToast, useAppState } from '../../store/store';
 import { customerById, salesUsers, userById, visitKindOf } from '../../store/selectors';
 import { audit } from '../../store/actions';
 import { buildVisitsCsv, saveCsv, VISIT_STATUS_LABEL } from '../../services/export';
-import { fmtShortDate, ymd } from '../../lib/util';
+import { addDays, fmtShortDate, ymd } from '../../lib/util';
 import type { Visit } from '../../types';
 import { exportZipUrl, useSyncStatus } from '../../services/sync';
 
 const PAGE = 12;
+
+/** 日期快速選擇(起日、迄日) */
+const RANGES: { label: string; range: () => [string, string] }[] = [
+  {
+    label: '本週',
+    range: () => {
+      const t = new Date();
+      const dow = (t.getDay() + 6) % 7;
+      return [ymd(addDays(t, -dow)), ymd(addDays(t, 6 - dow))];
+    },
+  },
+  { label: '近兩週', range: () => [ymd(addDays(new Date(), -13)), ymd()] },
+  {
+    label: '本月',
+    range: () => {
+      const t = new Date();
+      return [ymd(new Date(t.getFullYear(), t.getMonth(), 1)), ymd(new Date(t.getFullYear(), t.getMonth() + 1, 0))];
+    },
+  },
+  { label: '近 30 天', range: () => [ymd(addDays(new Date(), -29)), ymd()] },
+];
 
 // B4 拜訪紀錄與匯出(T-B4-04~T-B4-17):篩選業務、客戶、日期、狀態;下載 CSV;ERP 自動拋送待決定
 export default function AdminVisits() {
@@ -114,6 +135,24 @@ export default function AdminVisits() {
           {customerId ? <Button title="清除" small full={false} variant="ghost" onPress={() => setCustomerId(undefined)} style={{ marginBottom: SP.md }} /> : null}
           <Field label="起日" value={from} onChangeText={setFrom} style={{ minWidth: 150 }} />
           <Field label="迄日" value={to} onChangeText={setTo} style={{ minWidth: 150 }} />
+        </Row>
+        <Row style={{ flexWrap: 'wrap', marginTop: -SP.xs, marginBottom: SP.md }}>
+          {RANGES.map((r) => {
+            const [a, b] = r.range();
+            return (
+              <Chip
+                key={r.label}
+                label={r.label}
+                tone={from === a && to === b ? 'orange' : 'gray'}
+                onPress={() => {
+                  setFrom(a);
+                  setTo(b);
+                  setPage(1);
+                }}
+                style={{ height: 30, paddingHorizontal: 12 }}
+              />
+            );
+          })}
         </Row>
         <Segmented
           value={status}

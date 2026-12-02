@@ -15,7 +15,7 @@ export interface CardPrefill {
 
 const DEMO: CardResult = {
   company_name: '晟豐精密塑膠股份有限公司',
-  company_phone: '03-4567-1234',
+  company_phone: '03-452-6618 轉 205',
   city: '桃園市',
   district: '中壢區',
   street: '民族路六段 216 號',

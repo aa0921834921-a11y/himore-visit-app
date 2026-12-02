@@ -410,7 +410,7 @@ export function createFollowupPlan(opts: {
   name: string;
   note?: string;
   items: { questionId?: string; text?: string; required: boolean }[];
-  schedule?: { date: string; time: string; salesId: string };
+  schedule?: { date: string; time: string; salesId: string; purpose?: string };
 }): { setId: string; scheduleId?: string } {
   const s = getState();
   const v = s.visits.find((x) => x.id === opts.visitId);

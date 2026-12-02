@@ -34,6 +34,7 @@ export default function FollowupDesign() {
   const [doSchedule, setDoSchedule] = useState<'yes' | 'no'>('yes');
   const [date, setDate] = useState(ymd(addDays(new Date(), 7)));
   const [time, setTime] = useState('10:00');
+  const [purpose, setPurpose] = useState('');
   const [salesId, setSalesId] = useState(v?.salesId || '');
   if (!v || !c) return <Notice tone="gray" text="找不到這筆拜訪紀錄或尚未指定客戶。" />;
 
@@ -55,7 +56,7 @@ export default function FollowupDesign() {
       name: name.trim() || '第二次訪談',
       note: note.trim() || undefined,
       items: kept.map((x) => ({ questionId: x.questionId, text: x.text, required: x.required })),
-      schedule: doSchedule === 'yes' && okDate && salesId ? { date, time, salesId } : undefined,
+      schedule: doSchedule === 'yes' && okDate && salesId ? { date, time, salesId, purpose: purpose.trim() || undefined } : undefined,
     });
     showToast(r.scheduleId ? '已建立專屬題組並排入複訪' : '已建立客戶專屬題組', 'success');
     router.replace(`/admin/review/${v.id}`);
@@ -149,6 +150,7 @@ export default function FollowupDesign() {
               <Field label="日期" value={date} onChangeText={setDate} style={{ minWidth: 150 }} />
               <Field label="時間" value={time} onChangeText={setTime} style={{ minWidth: 110 }} />
             </Row>
+            <Field label="拜訪目的(選填)" value={purpose} onChangeText={setPurpose} placeholder="例:回覆報價,確認預算與交期" />
             <Txt size={T.small} weight="600" color={C.text2} style={{ marginBottom: 6 }}>
               業務
             </Txt>

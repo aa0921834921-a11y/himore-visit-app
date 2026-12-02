@@ -75,7 +75,16 @@ export function AssistantToggle({ open, onPress, compact }: { open: boolean; onP
       accessibilityLabel={open ? '關閉 AI 助理' : '打開 AI 助理'}
       style={({ pressed }) => [styles.toggle, open && styles.toggleOn, pressed && { opacity: 0.8 }]}
     >
-      <Image source={AI.orb} style={{ width: 26, height: 26 }} />
+      <View>
+        <Image source={AI.orb} style={{ width: 26, height: 26 }} />
+        {compact ? (
+          <View pointerEvents="none" style={styles.orbLabel}>
+            <Txt size={10} weight="700" color="rgba(225,238,242,0.55)" style={styles.orbLabelTxt}>
+              AI
+            </Txt>
+          </View>
+        ) : null}
+      </View>
       {!compact ? (
         <Txt size={T.small} weight="800" color={open ? '#FFFFFF' : '#CFF7FA'}>
           AI 助理
@@ -114,5 +123,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(6,30,38,0.8)',
     marginRight: SP.md,
   },
+  orbLabel: { position: 'absolute', left: 0, top: 0, width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
+  orbLabelTxt: { lineHeight: 12, textShadowColor: 'rgba(0,229,255,0.45)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
   toggleOn: { borderColor: '#FFB066', backgroundColor: 'rgba(232,115,15,0.35)', shadowColor: '#FF8A1F', shadowOpacity: 0.6, shadowRadius: 8 },
 });

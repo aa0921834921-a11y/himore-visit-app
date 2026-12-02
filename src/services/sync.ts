@@ -311,8 +311,10 @@ export async function serverLogin(account: string, password: string): Promise<Se
   }
 
   const firstTime = meta.user?.id !== res.user.id || meta.serverUrl !== cfg.url;
-  if (firstTime) {
+  if (firstTime || !Object.keys(meta.pending).length) {
     // 換了帳號或伺服器:這台裝置的資料改成伺服器上的資料(本機舊資料不上傳)
+    // 同一帳號重新登入、本機也沒有未上傳的修改時,一樣整份重新下載:
+    // 伺服器資料夾換過(例如錄 Demo 前換一份乾淨的資料、錄完換回來)時,舊的同步進度會漏資料
     const cur = getState();
     meta = { serverUrl: cfg.url, rev: 0, pending: {} };
     applyingRemote = true;
@@ -385,6 +387,15 @@ export async function syncNow(): Promise<void> {
     Object.entries(sent).forEach(([k, at]) => {
       if (meta.pending[k] === at) delete meta.pending[k];
     });
+    if (res.rev < meta.rev) {
+      // 伺服器的版本號變小 = 資料庫換過(換資料夾或還原備份):清掉本機資料,整份重新下載
+      applyingRemote = true;
+      replaceState({ ...emptyState(getState()) });
+      applyingRemote = false;
+      meta.rev = 0;
+      again = true;
+      return;
+    }
     applyRemote(res.changes, new Set(res.rejected));
     meta.rev = res.rev;
     meta.lastSyncAt = new Date().toISOString();

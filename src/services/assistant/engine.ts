@@ -59,22 +59,24 @@ const reply = (blocks: Block[], pending: Pending | null = null): Reply => ({ blo
 const uniqRefs = (refs: Ref[]) => refs.filter((r, i) => refs.findIndex((x) => x.visitId === r.visitId) === i);
 const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.title])) as Record<string, string>;
 
-export const HELP_EXAMPLES = ['宏昇談過的預算和交期是多少?', '幫我整理這週的拜訪週報', '誰提過明年要汰換機台?', '匯出宏昇所有的錄音檔', '把宏昇 12/1 的預算改成 500 萬'];
+/** 可以直接點來問的範例:不放特定客戶的名稱(要指定客戶的問法寫在說明裡,用「○○公司」代替) */
+export const QUICK_EXAMPLES = ['幫我整理這週的拜訪週報', '誰提過明年要汰換機台?', '這個月有哪些商機?', '最近客戶最常提的顧慮'];
+export const QUICK_EXAMPLES_ADMIN = ['這個月大家有哪些商機?', '幫我整理全組這週的週報', '誰提過明年要汰換機台?', '最近客戶最常提的顧慮'];
 
 function helpReply(isAdmin: boolean, prefix?: string): Reply {
   const lines = [
-    '問拜訪紀錄:「宏昇談過的預算和交期是多少?」',
+    '問拜訪紀錄:「○○公司談過的預算和交期是多少?」',
     '整理週報:「幫我整理這週的拜訪週報」',
     '找客戶:「誰說過明年要汰換機台?」',
-    '匯出內容:「匯出宏昇 12/1 的文字補充」',
-    '打包檔案:「匯出宏昇所有的錄音檔」',
-    '更正紀錄:「把宏昇 12/1 的預算改成 500 萬」',
+    '匯出內容:「匯出○○公司上週的文字補充」',
+    '打包檔案:「匯出○○公司所有的錄音檔」',
+    '更正紀錄:「把○○公司 12/1 的預算改成 500 萬」',
   ];
   if (isAdmin) lines.splice(1, 0, '問全組:「這個月大家有哪些商機?」');
   return reply([
     ...(prefix ? [text(prefix)] : []),
     { kind: 'lines', title: '我可以幫你:', lines: lines.map((t) => ({ text: t, refs: [] })), refs: [] },
-    { kind: 'choices', options: (isAdmin ? ['這個月大家有哪些商機?', ...HELP_EXAMPLES.slice(1, 4)] : HELP_EXAMPLES.slice(0, 4)).map((x) => ({ label: x, send: x })) },
+    { kind: 'choices', options: (isAdmin ? QUICK_EXAMPLES_ADMIN : QUICK_EXAMPLES).map((x) => ({ label: x, send: x })) },
   ]);
 }
 
@@ -427,10 +429,10 @@ const FILE_LABEL: Record<FileKey, string> = { audio: '錄音', photo: '照片', 
 
 async function exportFiles(c: Ctx): Promise<Reply> {
   const { s, sc } = c;
-  if (!syncActive()) return reply([text('錄音、照片這些檔案存在中央資料伺服器上,這台裝置要連上中央資料伺服器才能打包。可以先把文字內容匯出(例如「匯出宏昇的拜訪報告」)。')]);
+  if (!syncActive()) return reply([text('錄音、照片這些檔案存在中央資料伺服器上,這台裝置要連上中央資料伺服器才能打包。可以先把文字內容匯出(例如「匯出○○公司的拜訪報告」)。')]);
   const files: FileKey[] = c.intent.files.length ? c.intent.files : ['audio', 'photo', 'file', 'report'];
   if (!c.customerIds.length && !c.period && !c.salesIds.length) {
-    return reply([text('要打包哪一家客戶、或哪段期間的檔案?例如「宏昇所有的錄音」「11 月的照片」。')]);
+    return reply([text('要打包哪一家客戶、或哪段期間的檔案?例如「○○公司所有的錄音」「11 月的照片」。')]);
   }
   const visits = selectVisits(sc, { customerIds: c.customerIds, salesIds: c.salesIds, period: c.period, statuses: ['confirmed', 'pending_confirm', 'processing', 'failed'] });
   if (!visits.length) return reply([text(`${scopeLabel(c)}沒有拜訪紀錄。`)]);
@@ -610,9 +612,9 @@ async function correct(c: Ctx): Promise<Reply> {
   const field = intent.field.trim();
   const oldV = intent.old_value.trim();
   const newV = intent.new_value.trim();
-  if (!newV) return reply([text('要改成什麼?例如「把宏昇 12/1 的預算改成 500 萬」。')]);
+  if (!newV) return reply([text('要改成什麼?例如「把○○公司 12/1 的預算改成 500 萬」。')]);
   if (!field && !oldV) return reply([text(`要把哪一項改成「${newV}」?例如「預算改成 ${newV}」,或說原本的值「把 50 萬改成 ${newV}」。`)]);
-  if (!c.customerIds.length) return reply([text('要改哪一家客戶的拜訪紀錄?例如「把宏昇 12/1 的預算改成 500 萬」。')]);
+  if (!c.customerIds.length) return reply([text('要改哪一家客戶的拜訪紀錄?例如「把○○公司 12/1 的預算改成 500 萬」。')]);
   const visits = selectVisits(sc, { customerIds: c.customerIds, salesIds: c.salesIds, period: c.period }).filter((v) => v.ai);
   const where = scopeLabel(c);
   if (!visits.length) return reply([text(`${where}沒有已整理好的拜訪紀錄可以修改。`)]);

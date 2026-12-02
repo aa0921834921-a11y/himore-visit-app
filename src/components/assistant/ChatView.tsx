@@ -13,7 +13,7 @@ import { audit } from '../../store/actions';
 import { copyText, saveTextFile } from '../../services/export';
 import { useRecorder } from '../../services/recorder';
 import { remoteTranscribeShort } from '../../services/ai/remote';
-import { HELP_EXAMPLES } from '../../services/assistant/engine';
+import { QUICK_EXAMPLES, QUICK_EXAMPLES_ADMIN } from '../../services/assistant/engine';
 import { cancelCorrections, chooseOption, confirmCorrections, sendMessage, toggleConfirmItem, useAssistantChat } from '../../services/assistant/store';
 import type { Block, ChatMsg, ConfirmItem, Ref } from '../../services/assistant/types';
 
@@ -41,7 +41,7 @@ export function ChatView({
   const lastAssistant = [...chat.msgs].reverse().find((m) => m.role === 'assistant');
   const suggestions = isAdmin
     ? ['這個月大家有哪些商機?', '最近客戶最常提的顧慮', '整理全組這週週報', '誰提過要汰換機台?']
-    : ['整理這週週報', '匯出某客戶的錄音', '誰提過要汰換機台?', '宏昇談過的預算是多少?'];
+    : ['整理這週週報', '誰提過要汰換機台?', '這個月有哪些商機?', '最近客戶最常提的顧慮'];
 
   return (
     <AdminMode.Provider value={!!isAdmin}>
@@ -93,7 +93,7 @@ export function ChatView({
 // ---------------------------------------------------------------- 歡迎畫面(還沒開始對話)
 
 function Welcome({ isAdmin }: { isAdmin?: boolean }) {
-  const examples = isAdmin ? ['這個月大家有哪些商機?', ...HELP_EXAMPLES.slice(1, 4)] : HELP_EXAMPLES.slice(0, 4);
+  const examples = isAdmin ? QUICK_EXAMPLES_ADMIN : QUICK_EXAMPLES;
   return (
     <View style={{ alignItems: 'center', paddingTop: SP.lg }}>
       <Image source={AI.robot} style={{ width: 170, height: 170 }} />

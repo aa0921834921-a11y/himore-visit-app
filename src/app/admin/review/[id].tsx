@@ -6,7 +6,7 @@ import { Button, Chip, Field, KeyValue, Notice, Row, Txt } from '../../../compon
 import { CoverageList } from '../../../components/Report';
 import { CorrectionNote } from '../../../components/CorrectionNote';
 import { CategoryList, ProfileUpdatesCard, VisitKindCard } from '../../../components/VisitInsights';
-import { AttachmentList } from '../../../components/Attachments';
+import { AttachmentList, VisitFiles } from '../../../components/Attachments';
 import { C, SP, T } from '../../../theme';
 import { showToast, useAppState } from '../../../store/store';
 import { customerById, setById, userById, visitById } from '../../../store/selectors';
@@ -78,6 +78,9 @@ export default function AdminReview() {
           {v.raw.attachments?.length ? <AttachmentList items={v.raw.attachments} visit={v} /> : null}
         </Panel>
       ) : null}
+      <Panel title="原始檔案下載">
+        <VisitFiles v={v} />
+      </Panel>
       <Panel title="五、主管審閱">
         {v.status !== 'confirmed' ? <Notice tone="yellow" text="業務尚未確認入庫,目前是 AI 草稿,內容可能還會修改。" /> : null}
         <Field label="審閱意見(業務端會看到)" multiline value={comment} onChangeText={setComment} placeholder="例:預算與決策流程要再釐清;下次請帶 GT 系列實績案例" />

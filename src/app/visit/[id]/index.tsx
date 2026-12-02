@@ -15,7 +15,7 @@ import {
   Txt,
 } from "../../../components/ui";
 import { SegmentList } from "../../../components/SourceSheet";
-import { AttachmentList } from "../../../components/Attachments";
+import { AttachmentList, VisitFiles } from "../../../components/Attachments";
 import { CategoryList, VisitKindCard } from "../../../components/VisitInsights";
 import { CorrectionNote } from "../../../components/CorrectionNote";
 import { C, SP, T } from "../../../theme";
@@ -155,6 +155,8 @@ export default function VisitDetail() {
               ) : null}
             </>
           ) : null}
+          <SectionTitle title="原始檔案下載" />
+          <VisitFiles v={v} />
           {todos.length ? (
             <>
               <SectionTitle title="待辦" />

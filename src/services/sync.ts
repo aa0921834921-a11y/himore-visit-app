@@ -311,14 +311,16 @@ export async function serverLogin(account: string, password: string): Promise<Se
   }
 
   const firstTime = meta.user?.id !== res.user.id || meta.serverUrl !== cfg.url;
-  if (firstTime || !Object.keys(meta.pending).length) {
+  const replaced = firstTime || !Object.keys(meta.pending).length;
+  if (replaced) {
     // 換了帳號或伺服器:這台裝置的資料改成伺服器上的資料(本機舊資料不上傳)
     // 同一帳號重新登入、本機也沒有未上傳的修改時,一樣整份重新下載:
     // 伺服器資料夾換過(例如錄 Demo 前換一份乾淨的資料、錄完換回來)時,舊的同步進度會漏資料
     const cur = getState();
     meta = { serverUrl: cfg.url, rev: 0, pending: {} };
     applyingRemote = true;
-    replaceState({ ...emptyState(cur), sessionUserId: res.user.id, settings: { ...DEFAULT_SETTINGS, ...pickDevice(cur.settings) } as Settings });
+    // 先放入登入者本人:資料還在下載時,畫面也認得目前使用者(否則會被導回登入頁、看起來像登不進去)
+    replaceState({ ...emptyState(cur), users: [{ ...res.user, password: '' }], sessionUserId: res.user.id, settings: { ...DEFAULT_SETTINGS, ...pickDevice(cur.settings) } as Settings });
     applyingRemote = false;
   }
   meta.token = res.token;
@@ -330,9 +332,15 @@ export async function serverLogin(account: string, password: string): Promise<Se
   setState((s) => ({ ...s, sessionUserId: res.user.id }));
   startLoop();
   emit();
-  // 第一次登入:等資料下載完再進首頁
-  if (firstTime) await syncNow();
-  else syncSoon(200);
+  // 資料整份重新下載時(換帳號/換伺服器,或同一帳號重新登入):等下載完再進首頁
+  // (之前只有第一次登入才等,同一帳號重新登入時會在資料還沒下載前就進畫面、被導回登入頁)
+  if (replaced) {
+    try {
+      await syncNow();
+    } catch {
+      syncSoon(2000);
+    }
+  } else syncSoon(200);
   return { ok: true, user: res.user, firstTime };
 }
 

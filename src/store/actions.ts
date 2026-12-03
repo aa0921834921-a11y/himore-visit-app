@@ -174,7 +174,26 @@ export function isAcceptedUpdate(u: ProfileUpdate): boolean {
 /** 把採用的更新寫進客戶檔案,並記錄來源(哪次拜訪、何時、誰確認、原句) */
 export function applyProfileUpdates(c: Customer, updates: ProfileUpdate[], v: Visit, by: string, at: string): Customer {
   const x: Customer = { ...c, contacts: [...c.contacts], fieldSources: { ...(c.fieldSources || {}) } };
-  const quote = (u: ProfileUpdate) => (v.raw.segments || []).find((sg) => u.sourceSegmentIds.includes(sg.id))?.text;
+  // 來源原句:從 AI 標的段落(標錯時改從整段逐字稿)找出真的提到這個值的那一句,不要只截段落開頭(常常是打招呼)
+  const quote = (u: ProfileUpdate) => {
+    const segs = v.raw.segments || [];
+    const keys = u.value
+      .replace(/^[A-Z]-/, '')
+      .split(/[、,,\/\s()()]+/)
+      .map((k) => k.trim())
+      .filter((k) => k.length >= 2);
+    const score = (txt: string) => keys.filter((k) => txt.includes(k) || (k.length > 2 && txt.includes(k.slice(0, 2)))).length;
+    const cited = segs.filter((sg) => u.sourceSegmentIds.includes(sg.id));
+    const pool = cited.some((sg) => score(sg.text) > 0) ? cited : segs;
+    const best = pool.reduce<{ t: string; n: number } | null>((acc, sg) => {
+      const n = score(sg.text);
+      return n > (acc?.n || 0) ? { t: sg.text, n } : acc;
+    }, null);
+    if (!best) return cited[0]?.text;
+    const sentences = best.t.split(/[。!?!?;;,,]/).map((x) => x.trim()).filter(Boolean);
+    const hit = sentences.reduce((a, b) => (score(b) > score(a) ? b : a), sentences[0] || best.t);
+    return hit;
+  };
   const mark = (key: string, u: ProfileUpdate) => {
     x.fieldSources![key] = { visitId: v.id, at, by, quote: quote(u) };
   };

@@ -17,14 +17,13 @@ import type {
   ProfileField,
   ProfileUpdate,
   UpdateTarget,
-  VisitKind,
   AnalysisResult,
   Attachment,
   PrefSuggestion,
   Segment,
 } from "../../types";
 import type { AiService, AnalyzeInput, TranscribeInput } from "./types";
-import { GENERAL_NOTES, machinesText, normalizeProfileUpdates } from "../../store/options";
+import { machinesText, normalizeProfileUpdates } from "../../store/options";
 
 // 本機 AI 伺服器(local-ai-server/server.py):
 //   語音轉文字 Breeze ASR、照片/檔案抽字、Ollama 開源語言模型分析。
@@ -288,8 +287,6 @@ interface RawItem {
   segment_ids: string[];
 }
 interface RawResult {
-  visit_kind?: string;
-  general_notes?: string[];
   purpose?: string;
   answers?: { question_id: string; status: string; answer: string; missing?: string; segment_ids: string[] }[];
   categories?: Partial<Record<CategoryKey, RawItem[]>>;
@@ -548,7 +545,6 @@ export function createRemoteAi(): AiService {
         const list = categories[k] || [];
         return list.length ? { text: list.map((x) => x.text).join(';'), sourceSegmentIds: Array.from(new Set(list.flatMap((x) => x.sourceSegmentIds))) } : { text: '未知', sourceSegmentIds: [] };
       };
-      const visitKind: VisitKind = raw.visit_kind === 'general' ? 'general' : 'effective';
       const firstSeg = (xs?: string[]) =>
         real.get(String((xs || [])[0] || "").trim());
 
@@ -575,8 +571,6 @@ export function createRemoteAi(): AiService {
         }),
         summary: { keyPoints: sum('c1'), needs: sum('c2'), competitors: sum('c5'), objections: sum('c6'), nextSteps: sum('c7') },
         categories,
-        visitKind,
-        generalNotes: visitKind === 'general' ? (raw.general_notes || []).filter((x) => GENERAL_NOTES.includes(x)) : [],
         // 產業、客戶類型換成哈鏌正式分類(A–X 代碼、10 類)
         profileUpdates: normalizeProfileUpdates((raw.profile_updates || [])
           .filter((u) => FIELDS.includes(u.field) && (u.value?.trim() || u.contact_name))

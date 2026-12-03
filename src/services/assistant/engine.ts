@@ -368,9 +368,9 @@ const CONTENT_LABEL: Record<ContentKey, string> = {
 };
 const CAT_OF: Partial<Record<ContentKey, string>> = { purpose: 'c1', needs: 'c2', factory: 'c3', contacts: 'c4', competitors: 'c5', concerns: 'c6', next_steps: 'c7' };
 
-function contentLines(s: AppState, v: Visit, k: ContentKey, isAdmin: boolean): string[] {
+function contentLines(s: AppState, v: Visit, k: ContentKey): string[] {
   const ai = v.ai;
-  if (k === 'report') return reportToText(buildVisitReport(s, v), { visitKind: isAdmin }).split('\n');
+  if (k === 'report') return reportToText(buildVisitReport(s, v)).split('\n');
   if (k === 'supplement_text') return (v.raw.supplements || []).filter((x) => x.kind === 'text' && x.text.trim()).map((x) => x.text.trim());
   if (k === 'supplement_voice') {
     const segs = (v.raw.segments || []).filter((g) => g.speaker === '業務補充' && g.source === 'dictation').map((g) => g.text);
@@ -398,7 +398,7 @@ async function exportText(c: Ctx): Promise<Reply> {
     .map((v) => {
       const lines: string[] = [];
       for (const k of contents) {
-        const xs = contentLines(s, v, k, sc.isAdmin).filter((x) => x.trim());
+        const xs = contentLines(s, v, k).filter((x) => x.trim());
         if (!xs.length) continue;
         if (contents.length > 1 && k !== 'report') lines.push(`〔${CONTENT_LABEL[k]}〕`);
         lines.push(...xs);

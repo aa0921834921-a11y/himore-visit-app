@@ -5,7 +5,7 @@ import { PageTitle, Panel, useWide } from '../../../components/admin';
 import { Button, Chip, Field, KeyValue, Notice, Row, Txt } from '../../../components/ui';
 import { CoverageList } from '../../../components/Report';
 import { CorrectionNote } from '../../../components/CorrectionNote';
-import { CategoryList, ProfileUpdatesCard, VisitKindCard } from '../../../components/VisitInsights';
+import { CategoryList, ProfileUpdatesCard } from '../../../components/VisitInsights';
 import { visitFiles, VisitFiles } from '../../../components/Attachments';
 import { C, SP, T } from '../../../theme';
 import { showToast, useAppState } from '../../../store/store';
@@ -43,10 +43,7 @@ export default function AdminReview() {
       </Panel>
       <Panel title={no('拜訪摘要|七大資訊分類')}>
         {v.ai ? (
-          <>
-            <VisitKindCard v={v} editable={false} />
-            <CategoryList v={v} editable={false} />
-          </>
+          <CategoryList v={v} editable={false} />
         ) : (
           <Txt color={C.text3}>尚未整理完成。</Txt>
         )}

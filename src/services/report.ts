@@ -1,5 +1,5 @@
 import type { AppState, Insight, InsightKind, Visit } from '../types';
-import { categoriesOf, customerById, industriesOf, purposeOf, questionById, setById, userById, visitKindOf } from '../store/selectors';
+import { categoriesOf, customerById, industriesOf, purposeOf, questionById, setById, userById } from '../store/selectors';
 import { CATEGORIES, FIELD_LABEL, INFO_STATUS_LABEL, TARGET_LABEL, addressOf, machinesText } from '../store/options';
 import { isAcceptedUpdate } from '../store/actions';
 import { fmtDate, fmtDateTime } from '../lib/util';
@@ -48,7 +48,6 @@ export interface VisitReport {
   questionSet?: { id: string; name: string; scope: string };
   coverage: { total: number; collected: number; missing: number; missingRequired: number };
   questions: { code?: string; text?: string; required: boolean; status: string; statusLabel: string; answer: string; reason?: string }[];
-  visitKind: { kind: 'effective' | 'general'; label: string; generalNotes: string[] };
   categories: { key: string; title: string; items: { text: string; aspect?: string; status: string; statusLabel: string; infoTime?: string; target?: string }[] }[];
   profileUpdates: { field: string; label: string; value: string; status: string; adopted: boolean }[];
   summary: Record<string, string>;
@@ -117,7 +116,6 @@ export function buildVisitReport(s: AppState, v: Visit): VisitReport {
       const q = questionById(s, x.questionId);
       return { code: q?.code, text: q?.text, required: x.required, status: x.status, statusLabel: STATUS[x.status] || x.status, answer: x.answer, reason: x.reason };
     }),
-    visitKind: { kind: visitKindOf(v), label: visitKindOf(v) === 'effective' ? '有效拜訪' : '一般拜訪', generalNotes: a?.generalNotes || [] },
     categories: CATEGORIES.map((c) => ({
       key: c.key,
       title: c.title,
@@ -138,8 +136,7 @@ export function buildVisitReport(s: AppState, v: Visit): VisitReport {
   };
 }
 
-/** visitKind:是否列出「拜訪類別」(有效/一般拜訪只在後台使用,業務端不顯示) */
-export function reportToText(r: VisitReport, opts: { visitKind?: boolean } = {}): string {
+export function reportToText(r: VisitReport): string {
   const L: string[] = [];
   const kv = (k: string, val?: string) => L.push(`  ${k}:${val || '—'}`);
   L.push(`【拜訪報告】${r.customer.name || '未指定客戶'}(${r.customer.code || '—'})`);
@@ -178,10 +175,6 @@ export function reportToText(r: VisitReport, opts: { visitKind?: boolean } = {})
   L.push(`問題蒐集狀況:已蒐集 ${r.coverage.collected} / ${r.coverage.total},未蒐集 ${r.coverage.missing}(必答 ${r.coverage.missingRequired})`);
   r.questions.forEach((q) => L.push(`  ${q.status === 'uncovered' ? '✗' : '✓'} ${q.code} ${q.text}${q.required ? '[必答]' : ''}:${q.answer || q.statusLabel}${q.reason ? `(${q.reason})` : ''}`));
   L.push('');
-  if (opts.visitKind !== false) {
-    L.push(`拜訪類別:${r.visitKind.label}${r.visitKind.generalNotes.length ? `(${r.visitKind.generalNotes.join('、')})` : ''}`);
-    L.push('');
-  }
   L.push('拜訪摘要|七大資訊分類');
   r.categories.forEach((c, i) => {
     L.push(`  ${String(i + 1).padStart(2, '0')} ${c.title}`);

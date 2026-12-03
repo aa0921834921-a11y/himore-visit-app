@@ -21,7 +21,7 @@ import { PrefSheet } from "../../../components/PrefSheet";
 import { Sheet } from "../../../components/Sheet";
 import { promptDialog } from "../../../components/Dialog";
 import { AttachmentList } from "../../../components/Attachments";
-import { CategoryList, ProfileUpdatesCard } from "../../../components/VisitInsights";
+import { CategoryList, ProfileUpdatesCard, VisitKindCard } from "../../../components/VisitInsights";
 import { hasNumber, NumText } from "../../../components/NumText";
 import { C, R, SP, T } from "../../../theme";
 import { useAppState } from "../../../store/store";
@@ -338,6 +338,7 @@ export default function Confirm() {
 
       {tab === "summary" ? (
         <>
+          <VisitKindCard v={v} editable={editable} update={(fn) => upd(fn, false)} />
           {summaryHasNum ? (
             <Txt size={T.small} color={C.yellow} style={{ marginBottom: SP.sm }}>
               黃字數字請點開核對原文

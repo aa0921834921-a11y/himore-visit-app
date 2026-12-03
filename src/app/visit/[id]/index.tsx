@@ -15,7 +15,7 @@ import {
 } from "../../../components/ui";
 import { SegmentList } from "../../../components/SourceSheet";
 import { visitFiles, VisitFiles } from "../../../components/Attachments";
-import { CategoryList } from "../../../components/VisitInsights";
+import { CategoryList, VisitKindCard } from "../../../components/VisitInsights";
 import { CorrectionNote } from "../../../components/CorrectionNote";
 import { C, SP, T } from "../../../theme";
 import { showToast, useAppState } from "../../../store/store";
@@ -123,6 +123,7 @@ export default function VisitDetail() {
 
       {tab === "summary" && a ? (
         <>
+          <VisitKindCard v={v} editable={false} />
           <CategoryList v={v} editable={false} compact />
           {hasFiles ? (
             <>

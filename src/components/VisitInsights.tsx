@@ -3,20 +3,70 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Card, Chip, Field, IconButton, Row, Segmented, Txt } from './ui';
 import { Sheet } from './Sheet';
 import { C, R, SP, T } from '../theme';
-import { CATEGORIES, FIELD_LABEL, INFO_STATUS_LABEL, TARGET_LABEL } from '../store/options';
-import { categoriesOf } from '../store/selectors';
+import { CATEGORIES, FIELD_LABEL, GENERAL_NOTES, INFO_STATUS_LABEL, TARGET_LABEL } from '../store/options';
+import { categoriesOf, visitKindOf } from '../store/selectors';
 import { CorrectionNote } from './CorrectionNote';
 import { NumText } from './NumText';
 import { isAcceptedUpdate } from '../store/actions';
 import { uid } from '../lib/util';
 import type { AnalysisResult, CategoryItem, CategoryKey, InfoStatus, ProfileUpdate, UpdateTarget, Visit } from '../types';
 
-// 確認頁「摘要」用的區塊:七大資訊分類、客戶資料更新建議(拜訪詳情與主管審閱以唯讀方式共用)
+// 確認頁「摘要」用的區塊:有效/一般拜訪、七大資訊分類、客戶資料更新建議(拜訪詳情與主管審閱以唯讀方式共用)
 
 type Update = (fn: (a: AnalysisResult) => AnalysisResult) => void;
 type OpenSource = (ids: string[], title: string) => void;
 
 const STATUS_TONE: Record<InfoStatus, 'teal' | 'yellow' | 'gray'> = { explicit: 'teal', possible: 'yellow', pending: 'gray' };
+
+/** 有效拜訪/一般拜訪 */
+export function VisitKindCard({ v, editable, update }: { v: Visit; editable: boolean; update?: Update }) {
+  const kind = visitKindOf(v);
+  const notes = v.ai?.generalNotes || [];
+  return (
+    <Card style={{ marginBottom: SP.md }} tone={kind === 'general' ? 'warn' : 'default'}>
+      <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <View style={{ flex: 1, minWidth: 160 }}>
+          <Txt size={T.small} weight="700" color={C.teal}>
+            拜訪類別
+          </Txt>
+          {editable ? (
+            <Txt size={T.tiny + 1} color={C.text3}>
+              有具體資訊就是有效拜訪;只有未遇窗口等接洽情況為一般拜訪。
+            </Txt>
+          ) : null}
+        </View>
+        {editable && update ? (
+          <Segmented
+            value={kind}
+            onChange={(k) => update((a) => ({ ...a, visitKind: k, generalNotes: k === 'general' ? a.generalNotes?.length ? a.generalNotes : ['其他接洽情況'] : [] }))}
+            options={[
+              { value: 'effective', label: '有效拜訪' },
+              { value: 'general', label: '一般拜訪' },
+            ]}
+            style={{ width: 200 }}
+          />
+        ) : (
+          <Chip label={kind === 'effective' ? '有效拜訪' : '一般拜訪'} tone={kind === 'effective' ? 'teal' : 'yellow'} />
+        )}
+      </Row>
+      {kind === 'general' ? (
+        <Row style={{ flexWrap: 'wrap', marginTop: SP.sm }}>
+          {(editable ? GENERAL_NOTES : notes).map((n) => {
+            const on = notes.includes(n);
+            return (
+              <Chip
+                key={n}
+                label={on ? `✓ ${n}` : n}
+                tone={on ? 'orange' : 'gray'}
+                onPress={editable && update ? () => update((a) => ({ ...a, generalNotes: on ? notes.filter((x) => x !== n) : [...notes, n] })) : undefined}
+              />
+            );
+          })}
+        </Row>
+      ) : null}
+    </Card>
+  );
+}
 
 /** 七大資訊分類;每筆可展開看來源、確認狀態、資訊時間、更新位置 */
 export function CategoryList({ v, editable, update, onSource, compact }: { v: Visit; editable: boolean; update?: Update; onSource?: OpenSource; compact?: boolean }) {

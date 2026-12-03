@@ -6,7 +6,7 @@ import { Button, Checkbox, Chip, Field, Row, Segmented, Txt } from '../../compon
 import { CustomerPicker } from '../../components/Pickers';
 import { C, SP, T } from '../../theme';
 import { showToast, useAppState } from '../../store/store';
-import { customerById, salesUsers, userById } from '../../store/selectors';
+import { customerById, salesUsers, userById, visitKindOf } from '../../store/selectors';
 import { audit } from '../../store/actions';
 import { buildVisitsCsv, saveCsv, VISIT_STATUS_LABEL } from '../../services/export';
 import { addDays, fmtShortDate, ymd } from '../../lib/util';
@@ -46,6 +46,7 @@ export default function AdminVisits() {
   const [to, setTo] = useState(ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0)));
   const [status, setStatus] = useState<'all' | 'processing' | 'pending_confirm' | 'confirmed'>('all');
   const [restricted, setRestricted] = useState(false);
+  const [kind, setKind] = useState<'all' | 'effective' | 'general'>('all');
   const [pick, setPick] = useState(false);
   const [page, setPage] = useState(1);
 
@@ -59,9 +60,10 @@ export default function AdminVisits() {
           const d = ymd(new Date(v.visitAt));
           return (!from || d >= from) && (!to || d <= to);
         })
+        .filter((v) => kind === 'all' || (v.ai && visitKindOf(v) === kind))
         .filter((v) => status === 'all' || (status === 'processing' ? v.status === 'processing' || v.status === 'failed' : v.status === status))
         .sort((a, b) => b.visitAt.localeCompare(a.visitAt)),
-    [s.visits, sales, customerId, from, to, status],
+    [s.visits, sales, customerId, from, to, status, kind],
   );
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   const month = ymd().slice(0, 7);
@@ -166,6 +168,19 @@ export default function AdminVisits() {
           ]}
           style={{ maxWidth: 480 }}
         />
+        <Segmented
+          value={kind}
+          onChange={(v) => {
+            setKind(v);
+            setPage(1);
+          }}
+          options={[
+            { value: 'all', label: '全部拜訪' },
+            { value: 'effective', label: '有效拜訪' },
+            { value: 'general', label: '一般拜訪' },
+          ]}
+          style={{ maxWidth: 360, marginTop: SP.sm }}
+        />
       </Panel>
 
       <AdminTable
@@ -177,6 +192,7 @@ export default function AdminVisits() {
           const answers = r.ai?.answers || [];
           const miss = answers.filter((x) => x.status !== 'answered').length;
           const got = answers.filter((x) => x.status === 'answered').length;
+          const eff = r.ai ? visitKindOf(r) === 'effective' : null;
           const review =
             r.status !== 'confirmed' ? null : r.review?.nextSetId ? { t: '已排下次題組', tone: 'teal' as const } : r.review?.comment ? { t: '已審閱', tone: 'teal' as const } : { t: '待審閱', tone: 'orange' as const };
           return (
@@ -190,11 +206,10 @@ export default function AdminVisits() {
               <Txt size={T.small} color={C.text3} style={{ marginTop: 2 }} numberOfLines={1}>
                 {[fmtShortDate(r.visitAt), userById(s, r.salesId)?.name, r.code].filter(Boolean).join(' ・ ')}
               </Txt>
-              {review ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: SP.sm }}>
-                  <Chip label={review.t} tone={review.tone} />
-                </View>
-              ) : null}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: SP.sm }}>
+                {eff !== null ? <Chip label={eff ? '有效拜訪' : '一般拜訪'} tone={eff ? 'teal' : 'yellow'} /> : null}
+                {review ? <Chip label={review.t} tone={review.tone} /> : null}
+              </View>
               {r.ai && answers.length ? (
                 <CardStats
                   items={[
@@ -212,6 +227,7 @@ export default function AdminVisits() {
           { key: 'c', title: '客戶', primary: true, render: (r) => customerById(s, r.customerId)?.name || '未指定' },
           { key: 'u', title: '業務', width: 90, render: (r) => userById(s, r.salesId)?.name || '—' },
           { key: 'd', title: '日期', width: 80, render: (r) => fmtShortDate(r.visitAt) },
+          { key: 'k', title: '類別', width: 70, render: (r) => (r.ai ? <Chip label={visitKindOf(r) === 'effective' ? '有效' : '一般'} tone={visitKindOf(r) === 'effective' ? 'teal' : 'yellow'} /> : '—') },
           { key: 's', title: '狀態', width: 110, badge: true, render: (r) => <Chip label={VISIT_STATUS_LABEL[r.status]} tone={r.status === 'confirmed' ? 'teal' : r.status === 'failed' ? 'red' : 'yellow'} /> },
           {
             key: 'm',

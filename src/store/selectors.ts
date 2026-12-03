@@ -1,4 +1,4 @@
-import type { AnswerItem, AppState, CategoryItem, CategoryKey, Customer, Question, QuestionSet, QuestionSetItem, Schedule, Todo, User, Visit, VisitType } from '../types';
+import type { AnswerItem, AppState, CategoryItem, CategoryKey, Customer, Question, QuestionSet, QuestionSetItem, Schedule, Todo, User, Visit, VisitKind, VisitType } from '../types';
 import { addDays, ymd } from '../lib/util';
 
 export const currentUser = (s: AppState): User | undefined => s.users.find((u) => u.id === s.sessionUserId);
@@ -163,6 +163,10 @@ export function categoriesOf(v?: Visit): Partial<Record<CategoryKey, CategoryIte
     if (t && t !== '未知') out[k] = [{ id: `${k}_legacy`, text: t, status: 'explicit', sourceSegmentIds: a.summary[f].sourceSegmentIds }];
   });
   return out;
+}
+
+export function visitKindOf(v?: Visit): VisitKind {
+  return v?.ai?.visitKind || 'effective';
 }
 
 // ---------- 題目自動追蹤 ----------

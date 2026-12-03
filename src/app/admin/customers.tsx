@@ -84,6 +84,7 @@ export default function AdminCustomers() {
   const s = useAppState();
   const narrow = useNarrow();
   const [more, setMore] = useState(false);
+  const [addMenu, setAddMenu] = useState(false);
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('全部');
   const [page, setPage] = useState(1);
@@ -247,8 +248,8 @@ export default function AdminCustomers() {
         title="客戶管理"
         right={
           <>
-            <Button title="+新增客戶" small full={false} onPress={() => setEditId('new')} />
-            <Button title={narrow ? '拍名片' : '拍名片建立'} small full={false} variant="secondary" icon="photo" onPress={() => setCard(true)} />
+            {/* 新增客戶只有一個入口,點進去再選拍名片或手動建立 */}
+            <Button title="+新增客戶" small full={false} onPress={() => setAddMenu(true)} />
             {narrow ? (
               <Button title="更多" small full={false} variant="ghost" onPress={() => setMore(true)} />
             ) : (
@@ -261,6 +262,36 @@ export default function AdminCustomers() {
           </>
         }
       />
+      <Sheet
+        visible={addMenu}
+        onClose={() => setAddMenu(false)}
+        title="新增客戶"
+        center
+        footer={
+          <>
+            <Button
+              title="拍名片建立(建議)"
+              icon="photo"
+              onPress={() => {
+                setAddMenu(false);
+                setCard(true);
+              }}
+            />
+            <Button
+              title="手動建立"
+              variant="secondary"
+              onPress={() => {
+                setAddMenu(false);
+                setEditId('new');
+              }}
+            />
+          </>
+        }
+      >
+        <Txt size={T.small} color={C.text2}>
+          拍名片會自動讀出公司、聯絡人,並查詢商工登記與官網資料;沒有名片時選手動建立。
+        </Txt>
+      </Sheet>
       <Sheet visible={more} onClose={() => setMore(false)} title="更多功能">
         <View style={{ gap: SP.sm }}>
           <Button
@@ -390,8 +421,10 @@ export default function AdminCustomers() {
         customer={editing}
         canEditOwner
         onClose={() => setEditId(null)}
-        onSaved={(c) => {
-          if (editId === 'new') setTimeout(() => setEditId(c.id), 50); // 新增後留在編輯,接著加聯絡人
+        onSaved={() => {
+          // 新增或修改後都直接關閉;要加聯絡人時在列表點這家客戶
+          setEditId(null);
+          showToast(editId === 'new' ? '已建立客戶' : '已儲存', 'success');
         }}
       >
         <Row style={{ justifyContent: 'space-between', marginTop: SP.md, marginBottom: SP.sm }}>
@@ -402,7 +435,7 @@ export default function AdminCustomers() {
         </Row>
         {!editing ? (
           <Txt size={T.small} color={C.text3}>
-            儲存後可新增聯絡人
+            建立後在客戶列表點這家客戶,就可以新增聯絡人
           </Txt>
         ) : editing.contacts.length === 0 ? (
           <Txt size={T.small} color={C.text3}>
@@ -456,7 +489,7 @@ export default function AdminCustomers() {
       </CompanyForm>
 
       {editing ? <ContactSheet customerId={editing.id} visible={!!contactEdit} contact={contactEdit === 'new' ? null : contactEdit} onClose={() => setContactEdit(null)} /> : null}
-      <BusinessCardFlow visible={card} canEditOwner onClose={() => setCard(false)} onDone={(c) => setTimeout(() => setEditId(c.id), 50)} />
+      <BusinessCardFlow visible={card} canEditOwner onClose={() => setCard(false)} />
     </View>
   );
 }

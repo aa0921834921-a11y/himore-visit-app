@@ -410,7 +410,7 @@ export interface Todo {
   createdAt: string;
 }
 
-export type AuditType = 'consent' | 'confirm' | 'export' | 'login' | 'briefing_view' | 'import' | 'correct';
+export type AuditType = 'consent' | 'confirm' | 'export' | 'login' | 'briefing_view' | 'import' | 'correct' | 'delete';
 
 export interface AuditEvent {
   id: string;

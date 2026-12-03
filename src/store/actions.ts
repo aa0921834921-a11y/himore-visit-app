@@ -681,3 +681,39 @@ export function backfillPrefs(customerId: string) {
     visits: st.visits.map((x) => (miss.some((m) => m.id === x.id) && x.ai ? { ...x, updatedAt: at, ai: { ...x.ai, prefs: x.ai.prefs.map((p) => (p.decision === 'pending' ? { ...p, decision: 'accepted' } : p)) } } : x)),
   }));
 }
+
+/** 管理者刪除一筆拜訪紀錄:連同這次拜訪產生的待辦、偏好與避免事項一起刪除,行程改回未記錄;寫入稽核紀錄 */
+export function deleteVisit(visitId: string, opts: { withDerived: boolean }) {
+  const s = getState();
+  const v = s.visits.find((x) => x.id === visitId);
+  if (!v) return;
+  const me = s.users.find((u) => u.id === s.sessionUserId);
+  if (me?.role !== 'admin') return;
+  const cust = s.customers.find((c) => c.id === v.customerId);
+  audit('delete', `刪除拜訪紀錄 ${v.code}(${cust?.name || '未指定客戶'}、${(v.visitAt || v.createdAt || '').slice(0, 10)})`, { visitId: v.id, customerId: v.customerId });
+  setState((st) => ({
+    ...st,
+    visits: st.visits.filter((x) => x.id !== visitId),
+    todos: opts.withDerived ? st.todos.filter((t) => t.visitId !== visitId) : st.todos,
+    preferences: opts.withDerived ? st.preferences.filter((p) => p.sourceVisitId !== visitId) : st.preferences,
+    schedules: st.schedules.map((x) => (x.visitId === visitId ? { ...x, visitId: undefined } : x)),
+  }));
+}
+
+/** 管理者刪除客戶:連同這家客戶的拜訪紀錄、行程、待辦、偏好與避免事項一起刪除;寫入稽核紀錄 */
+export function deleteCustomer(customerId: string) {
+  const s = getState();
+  const c = s.customers.find((x) => x.id === customerId);
+  const me = s.users.find((u) => u.id === s.sessionUserId);
+  if (!c || me?.role !== 'admin') return;
+  const nv = s.visits.filter((v) => v.customerId === customerId).length;
+  audit('delete', `刪除客戶 ${c.name}(${c.code || ''}${nv ? `,含拜訪紀錄 ${nv} 筆` : ''})`, { customerId });
+  setState((st) => ({
+    ...st,
+    customers: st.customers.filter((x) => x.id !== customerId),
+    visits: st.visits.filter((v) => v.customerId !== customerId),
+    schedules: st.schedules.filter((x) => x.customerId !== customerId),
+    todos: st.todos.filter((x) => x.customerId !== customerId),
+    preferences: st.preferences.filter((x) => x.customerId !== customerId),
+  }));
+}

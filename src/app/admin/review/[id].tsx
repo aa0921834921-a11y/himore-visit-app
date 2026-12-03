@@ -9,8 +9,9 @@ import { CategoryList, ProfileUpdatesCard, VisitKindCard } from '../../../compon
 import { visitFiles, VisitFiles } from '../../../components/Attachments';
 import { C, SP, T } from '../../../theme';
 import { showToast, useAppState } from '../../../store/store';
-import { customerById, setById, userById, visitById } from '../../../store/selectors';
-import { audit, reviewVisit } from '../../../store/actions';
+import { currentUser, customerById, setById, userById, visitById } from '../../../store/selectors';
+import { audit, deleteVisit, reviewVisit } from '../../../store/actions';
+import { confirmDialog } from '../../../components/Dialog';
 import { buildVisitReport, reportToText } from '../../../services/report';
 import { copyText, saveTextFile, VISIT_STATUS_LABEL } from '../../../services/export';
 import { fmtDateTime } from '../../../lib/util';
@@ -23,6 +24,7 @@ export default function AdminReview() {
   const s = useAppState();
   const wide = useWide();
   const v = visitById(s, id);
+  const me = currentUser(s);
   const [comment, setComment] = useState(v?.review?.comment || '');
   if (!v) return <Notice tone="gray" text="找不到這筆拜訪紀錄。" />;
   const c = customerById(s, v.customerId);
@@ -132,6 +134,31 @@ export default function AdminReview() {
                 audit('export', `匯出報告 ${v.code}(txt)`, { visitId: v.id });
               }}
             />
+            {/* 只有管理者(最高權限)可以刪除;刪除會同步到所有裝置,並寫入稽核紀錄 */}
+            {me?.role === 'admin' ? (
+              <Button
+                title="刪除拜訪紀錄"
+                small
+                full={false}
+                variant="danger"
+                icon="trash"
+                onPress={async () => {
+                  const nTodo = s.todos.filter((t) => t.visitId === v.id).length;
+                  const nPref = s.preferences.filter((p) => p.sourceVisitId === v.id).length;
+                  const ok = await confirmDialog({
+                    title: '刪除這筆拜訪紀錄?',
+                    message: `${c?.name || '未指定客戶'}・${v.code}\n\n會一起刪除:逐字稿、錄音與附件連結、AI 整理結果${nTodo ? `、這次拜訪的待辦 ${nTodo} 筆` : ''}${nPref ? `、寫入客戶檔案的偏好與避免事項 ${nPref} 筆` : ''}。\n已寫入客戶檔案的公司資料(產業、設備等)會保留。\n\n刪除後所有裝置都會同步刪除,無法復原。`,
+                    ok: '刪除',
+                    cancel: '取消',
+                    danger: true,
+                  });
+                  if (!ok) return;
+                  deleteVisit(v.id, { withDerived: true });
+                  showToast('已刪除拜訪紀錄', 'success');
+                  router.replace('/admin/visits');
+                }}
+              />
+            ) : null}
           </Row>
         }
       />

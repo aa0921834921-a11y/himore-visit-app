@@ -8,12 +8,12 @@ import { Button, Chip, Row, SearchField, Txt } from '../../components/ui';
 import { ContactRow, ContactSheet } from '../../components/ContactSheet';
 import { CompanyForm } from '../../components/CompanyForm';
 import { BusinessCardFlow } from '../../components/BusinessCard';
-import { alertDialog } from '../../components/Dialog';
+import { alertDialog, confirmDialog } from '../../components/Dialog';
 import { C, SP, T } from '../../theme';
-import { useAppState } from '../../store/store';
+import { showToast, useAppState } from '../../store/store';
 import { customerById, customerVisitType, industriesOf, lastConfirmedVisit, userById } from '../../store/selectors';
 import { addressOf, machineCount, machinesText, optionsOf } from '../../store/options';
-import { importCustomers } from '../../store/actions';
+import { deleteCustomer, importCustomers } from '../../store/actions';
 import { readPickedText, saveCsv } from '../../services/export';
 import { daysAgo, fmtDate, parseCsv, toCsv } from '../../lib/util';
 import type { Contact, Customer } from '../../types';
@@ -423,6 +423,32 @@ export default function AdminCustomers() {
               onPress={() => {
                 setEditId(null);
                 router.push(`/customer/${editing.id}`);
+              }}
+            />
+            <Button
+              title="刪除這家客戶"
+              variant="danger"
+              small
+              icon="trash"
+              style={{ marginTop: SP.sm }}
+              onPress={async () => {
+                const nv = s.visits.filter((v) => v.customerId === editing.id).length;
+                const ns = s.schedules.filter((x) => x.customerId === editing.id).length;
+                const nt = s.todos.filter((x) => x.customerId === editing.id).length;
+                const np = s.preferences.filter((x) => x.customerId === editing.id).length;
+                const extra = [nv && `拜訪紀錄 ${nv} 筆`, ns && `行程 ${ns} 筆`, nt && `待辦 ${nt} 筆`, np && `偏好與避免事項 ${np} 筆`].filter(Boolean).join('、');
+                const ok = await confirmDialog({
+                  title: '刪除這家客戶?',
+                  message: `${editing.name}${editing.code ? `・${editing.code}` : ''}\n\n會刪除客戶資料與聯絡人${extra ? `,以及這家客戶的${extra}` : ''}。\n\n刪除後所有裝置都會同步刪除,無法復原。`,
+                  ok: '刪除',
+                  cancel: '取消',
+                  danger: true,
+                });
+                if (!ok) return;
+                const id = editing.id;
+                setEditId(null);
+                deleteCustomer(id);
+                showToast('已刪除客戶', 'success');
               }}
             />
           </>

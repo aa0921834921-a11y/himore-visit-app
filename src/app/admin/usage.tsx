@@ -6,22 +6,32 @@ import { Sheet } from '../../components/Sheet';
 import { alertDialog } from '../../components/Dialog';
 import { C, SP, T } from '../../theme';
 import { useAppState } from '../../store/store';
-import { coverage, perQuestion, perSales, perSalesKind, visitsInDays } from '../../store/metrics';
+import { coverage, perQuestion, perSales, perSalesKind } from '../../store/metrics';
 import { customerById, purposeOf, visitKindOf } from '../../store/selectors';
 import { router } from 'expo-router';
 import { upsertUser } from '../../store/actions';
-import { fmtDate, fmtHours, pct } from '../../lib/util';
-import type { Role, User } from '../../types';
+import { addDays, fmtDate, fmtHours, parseYmd, pct, ymd } from '../../lib/util';
+import type { Role, User, Visit } from '../../types';
 
 // B5 使用狀況與帳號(T-B5-04~T-B5-16):回答覆蓋率與流程已處理率分開;每位業務的拜訪數、確認率、平均確認時間
 export default function AdminUsage() {
   const s = useAppState();
   const wide = useWide();
-  const [days, setDays] = useState<'30' | '7' | '90'>('30');
+  // 統計區間:日/週/月(可往前後翻),或近 30 天
+  const [mode, setMode] = useState<'day' | 'week' | 'month' | '30'>('month');
+  const [anchor, setAnchor] = useState(ymd());
   const [edit, setEdit] = useState<User | 'new' | null>(null);
   const [f, setF] = useState({ name: '', account: '', team: '', role: 'sales' as Role, password: '1234' });
 
-  const vs = visitsInDays(s, Number(days));
+  const range = periodOf(mode, anchor);
+  const vs = s.visits.filter((v) => v.status !== 'draft' && ymd(new Date(v.visitAt)) >= range.from && ymd(new Date(v.visitAt)) <= range.to);
+  const kindTotal = kinds0(vs);
+  const shift = (n: number) => {
+    const d = parseYmd(anchor);
+    if (mode === 'day') setAnchor(ymd(addDays(d, n)));
+    else if (mode === 'week') setAnchor(ymd(addDays(d, 7 * n)));
+    else if (mode === 'month') setAnchor(ymd(new Date(d.getFullYear(), d.getMonth() + n, 1)));
+  };
   const cov = coverage(vs);
   const rows = perSales(s, vs);
   const qrows = perQuestion(s, vs);
@@ -58,18 +68,32 @@ export default function AdminUsage() {
         title="使用狀況與帳號"
         right={
           <Segmented
-            value={days}
-            onChange={setDays}
+            value={mode}
+            onChange={(m) => {
+              setMode(m);
+              setAnchor(ymd());
+            }}
             options={[
-              { value: '7', label: '近 7 天' },
+              { value: 'day', label: '日' },
+              { value: 'week', label: '週' },
+              { value: 'month', label: '月' },
               { value: '30', label: '近 30 天' },
-              { value: '90', label: '近 90 天' },
             ]}
-            style={{ width: 300 }}
+            style={{ width: 320 }}
           />
         }
       />
+      <Row style={{ marginBottom: SP.md }} gap={SP.sm}>
+        {mode !== '30' ? <Button title="‹" small full={false} variant="secondary" onPress={() => shift(-1)} /> : null}
+        <Txt weight="800" style={{ minWidth: 150, textAlign: 'center' }}>
+          {range.label}
+        </Txt>
+        {mode !== '30' ? <Button title="›" small full={false} variant="secondary" onPress={() => shift(1)} /> : null}
+        {mode !== '30' && !(range.from <= ymd() && ymd() <= range.to) ? <Button title="回到今天" small full={false} variant="ghost" onPress={() => setAnchor(ymd())} /> : null}
+      </Row>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SP.md, marginBottom: SP.lg }}>
+        <StatCard label="有效拜訪" value={`${kindTotal.effective} 筆`} sub={`已入庫 ${kindTotal.total} 筆・有效比例 ${pct(kindTotal.effective, kindTotal.total)}`} />
+        <StatCard label="一般拜訪" value={`${kindTotal.general} 筆`} sub="必答題都沒有回答到" tone={kindTotal.general ? 'yellow' : undefined} />
         <StatCard label="回答覆蓋率" value={pct(cov.answered, cov.total)} sub="必答題客戶有回覆" />
         <StatCard label="流程已處理率" value={pct(cov.handled, cov.total)} sub="含「未提供/不適用」" tone="orange" />
       </View>
@@ -91,7 +115,7 @@ export default function AdminUsage() {
         />
       </Panel>
 
-      <Sheet visible={!!kindRow} onClose={() => setKindUser(null)} title={kindRow ? `${kindRow.user.name}:拜訪明細(近 ${days} 天)` : ''}>
+      <Sheet visible={!!kindRow} onClose={() => setKindUser(null)} title={kindRow ? `${kindRow.user.name}:拜訪明細(${range.label})` : ''}>
         {kindRow?.visits.length ? (
           kindRow.visits.map((v) => {
             const k = visitKindOf(v);
@@ -193,4 +217,30 @@ export default function AdminUsage() {
       </Sheet>
     </View>
   );
+}
+
+/** 統計區間 */
+function periodOf(mode: 'day' | 'week' | 'month' | '30', anchor: string): { from: string; to: string; label: string } {
+  const d = parseYmd(anchor);
+  const md = (x: Date) => `${x.getMonth() + 1}/${x.getDate()}`;
+  if (mode === 'day') return { from: anchor, to: anchor, label: `${d.getFullYear()}/${md(d)}` };
+  if (mode === 'week') {
+    const mon = addDays(d, -((d.getDay() + 6) % 7));
+    const sun = addDays(mon, 6);
+    return { from: ymd(mon), to: ymd(sun), label: `${md(mon)}–${md(sun)}` };
+  }
+  if (mode === 'month') {
+    const a = new Date(d.getFullYear(), d.getMonth(), 1);
+    const b = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+    return { from: ymd(a), to: ymd(b), label: `${d.getFullYear()} 年 ${d.getMonth() + 1} 月` };
+  }
+  const t = new Date();
+  return { from: ymd(addDays(t, -29)), to: ymd(t), label: `近 30 天(${md(addDays(t, -29))}–${md(t)})` };
+}
+
+/** 全組有效/一般拜訪筆數(只計已入庫) */
+function kinds0(vs: Visit[]) {
+  const done = vs.filter((v) => v.status === 'confirmed');
+  const effective = done.filter((v) => visitKindOf(v) === 'effective').length;
+  return { total: done.length, effective, general: done.length - effective };
 }

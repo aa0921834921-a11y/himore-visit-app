@@ -47,7 +47,11 @@ export function logout() {
 }
 
 export function setOnboarded() {
-  setState((s) => ({ ...s, onboarded: true }));
+  setState((s) => ({
+    ...s,
+    onboarded: true,
+    onboardedUsers: s.sessionUserId ? Array.from(new Set([...(s.onboardedUsers || []), s.sessionUserId])) : s.onboardedUsers,
+  }));
 }
 
 // ---------- 拜訪紀錄 ----------

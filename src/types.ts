@@ -467,6 +467,8 @@ export interface AppState {
   version: number;
   sessionUserId?: string;
   onboarded: boolean;
+  /** 這台裝置上已經跑過初始設定的帳號(每個業務帳號第一次登入時跑一次) */
+  onboardedUsers?: string[];
   users: User[];
   customers: Customer[];
   questions: Question[];

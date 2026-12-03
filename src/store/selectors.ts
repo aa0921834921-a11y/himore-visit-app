@@ -231,3 +231,9 @@ export function visitQuestionItems(s: AppState, v?: Visit): QuestionSetItem[] {
   });
   return items;
 }
+
+/** 這個帳號在這台裝置是否跑過初始設定(舊版資料沒有帳號清單時,沿用原本的 onboarded) */
+export function isOnboarded(s: AppState, userId?: string): boolean {
+  if (!userId) return s.onboarded;
+  return s.onboardedUsers ? s.onboardedUsers.includes(userId) : s.onboarded;
+}

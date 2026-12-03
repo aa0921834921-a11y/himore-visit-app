@@ -8,6 +8,7 @@ import { BigOrangeButton, GlassInput } from '../components/ListUI';
 import { LIST, LOGIN, RUI } from '../assets';
 import { C, SP, T } from '../theme';
 import { login } from '../store/actions';
+import { isOnboarded } from '../store/selectors';
 import { getState, useAppState } from '../store/store';
 import { dataServerKnown, detectDataServer, serverLogin } from '../services/sync';
 import { Sheet } from '../components/Sheet';
@@ -36,7 +37,7 @@ export default function LoginScreen() {
   const go = (u: User) => {
     setError('');
     if (u.role === 'admin') router.replace('/admin');
-    else router.replace(getState().onboarded ? '/home' : '/onboarding');
+    else router.replace(isOnboarded(getState(), u.id) ? '/home' : '/onboarding');
   };
 
   const submit = async () => {
@@ -99,15 +100,6 @@ export default function LoginScreen() {
             ● 已連線中央資料伺服器,任何裝置登入都會同步同一份資料
           </Txt>
         ) : null}
-        <Pressable onPress={() => router.push('/onboarding')} style={styles.first} accessibilityRole="link">
-          <Image source={LOGIN.gear} style={{ width: 22, height: 22 }} />
-          <Txt color={C.teal} weight="800">
-            首次使用?開始初始設定
-          </Txt>
-          <Txt color={C.teal} weight="800">
-            ›
-          </Txt>
-        </Pressable>
         <Pressable onPress={() => setNetOpen(true)} style={{ alignItems: 'center', paddingTop: 10 }} accessibilityRole="button">
           <Txt size={T.small} color={C.text2}>
             伺服器連線設定

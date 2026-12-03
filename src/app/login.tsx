@@ -110,22 +110,6 @@ export default function LoginScreen() {
         <AiServerForm onSaved={() => setNetOpen(false)} />
       </Sheet>
 
-      {s.settings.demoMode ? (
-        <GlassFrame kind="row" padding={12} style={{ marginTop: SP.lg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Image source={LOGIN.info} style={{ width: 28, height: 28 }} />
-            <View style={styles.vsep} />
-            <View style={{ flex: 1 }}>
-              <Txt size={T.small} color={C.text}>
-                示範帳號(密碼皆為 1234)
-              </Txt>
-              <Txt size={T.small} color={C.text}>
-                業務:wang(王大明)、lin(林志偉)|管理者:admin(陳美玲)
-              </Txt>
-            </View>
-          </View>
-        </GlassFrame>
-      ) : null}
 
       <View style={styles.foot}>
         <Image source={LIST.divider} style={styles.side} resizeMode="stretch" />

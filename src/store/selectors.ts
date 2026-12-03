@@ -165,8 +165,17 @@ export function categoriesOf(v?: Visit): Partial<Record<CategoryKey, CategoryIte
   return out;
 }
 
+/** 企業規則:這次題組的「必答題」只要有一題有回答到(已取得或部分取得)就是有效拜訪,一題都沒有就是一般拜訪 */
+export function visitKindRule(v?: Visit): { byRule: boolean; kind: VisitKind; answered: string[] } {
+  const req = (v?.ai?.answers || []).filter((a) => a.required);
+  if (!req.length) return { byRule: false, kind: v?.ai?.visitKind || 'effective', answered: [] };
+  const answered = req.filter(isAnswered).map((a) => a.questionId);
+  return { byRule: true, kind: answered.length ? 'effective' : 'general', answered };
+}
+
+/** 有效/一般拜訪:有必答題時依上面的規則;沒有使用題組時才用 AI 依內容判斷的結果(業務可在確認頁修改) */
 export function visitKindOf(v?: Visit): VisitKind {
-  return v?.ai?.visitKind || 'effective';
+  return visitKindRule(v).kind;
 }
 
 // ---------- 題目自動追蹤 ----------

@@ -133,12 +133,16 @@ function Overview({ c, goto }: { c: Customer; goto: (t: Tab) => void }) {
     { k: '工廠概況', v: [machinesText(c), c.automation?.level].filter(Boolean).join(';') },
     { k: '目前需求', v: need ? `${need.text}${need.status !== 'explicit' ? '(可能)' : ''}` : '' },
   ].filter((x) => x.v);
-  // 本次拜訪提醒:只放待補問與避免事項(到期待辦在下方「待辦事項」)
-  const reminders: { tag: string; tone: 'red' | 'orange'; text: string }[] = [
-    ...follow.slice(0, 2).map((f) => ({ tag: `待補問 ${f.question?.code || ''}`.trim(), tone: 'orange' as const, text: f.status === 'partial' ? `請補問:${f.missing || f.question?.text}` : `上次未問到:${f.question?.text}` })),
-    ...avoid.slice(0, 2).map((p) => ({ tag: '避免', tone: 'red' as const, text: p.content })),
-  ];
-  const likes = prefs.filter((p) => p.type !== 'avoid');
+  // 本次拜訪提醒(依企業文件):到期待辦、上次承諾、待補問,最多三筆
+  const soon = ymd(addDays(new Date(), 3));
+  const reminders: { tag: string; tone: 'red' | 'yellow' | 'orange'; text: string }[] = [];
+  const due = todos.filter((t) => t.due && t.due <= soon).sort((a, b) => (a.due || '').localeCompare(b.due || ''))[0];
+  if (due) reminders.push({ tag: '到期待辦', tone: 'red', text: [due.content, userById(s, due.ownerId)?.name, fmtShortDate(due.due!)].filter(Boolean).join('・') });
+  const promise = categoriesOf(last).c7?.[0];
+  if (promise) reminders.push({ tag: '上次承諾', tone: 'yellow', text: promise.text });
+  follow.slice(0, 3).forEach((f) => reminders.push({ tag: `待補問 ${f.question?.code || ''}`.trim(), tone: 'orange', text: f.status === 'partial' ? `請補問:${f.missing || f.question?.text}` : `上次未問到:${f.question?.text}` }));
+  // 偏好與注意事項:避免事項排前面,合計最多三筆
+  const prefLines = [...avoid, ...prefs.filter((p) => p.type !== 'avoid')].slice(0, 3);
   const changes: string[] = [];
   if (last) changes.push(`最近拜訪:${fmtShortDate(last.visitAt)} ${purposeOf(last, s) || (visitKindOf(last) === 'general' ? '一般拜訪' : '')}`);
   const possible = visits.flatMap((v) => Object.values(categoriesOf(v)).flat()).find((x) => x && x.status === 'possible');
@@ -160,7 +164,7 @@ function Overview({ c, goto }: { c: Customer; goto: (t: Tab) => void }) {
 
       {reminders.length ? (
         <Block title="本次拜訪提醒" tone="orange">
-          {reminders.map((r, i) => (
+          {reminders.slice(0, 3).map((r, i) => (
             <Row key={i} style={{ marginTop: 4, alignItems: 'flex-start' }} gap={8}>
               <Chip label={r.tag} tone={r.tone} />
               <Txt size={T.small} style={{ flex: 1 }}>
@@ -205,11 +209,12 @@ function Overview({ c, goto }: { c: Customer; goto: (t: Tab) => void }) {
         </View>
       </Row>
 
-      {likes.length ? (
-        <Block title="客戶偏好" link="查看完整內容" onLink={() => goto('prefs')}>
-          {likes.slice(0, 3).map((p) => (
-            <Txt key={p.id} size={T.small} style={{ marginTop: 2 }}>
-              ・{p.content}
+      {prefLines.length ? (
+        <Block title="偏好與注意事項" tone={avoid.length ? 'red' : undefined} link="查看完整內容" onLink={() => goto('prefs')}>
+          {prefLines.map((p) => (
+            <Txt key={p.id} size={T.small} color={p.type === 'avoid' ? '#FF8A86' : C.text} style={{ marginTop: 2 }}>
+              ・{p.type === 'avoid' ? '避免:' : ''}
+              {p.content}
             </Txt>
           ))}
         </Block>

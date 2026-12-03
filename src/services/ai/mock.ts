@@ -85,7 +85,7 @@ const RE = {
   nextSteps: /下週|本週|明天|報價|提供|確認|回覆|安排|寄|試機|再約|追蹤/,
   hedge: /大概|大約|可能|好像|應該|也許|不確定|左右/,
   avoid: /不喜歡|不太喜歡|不想|避免|不要|討厭|忌諱|反感|別再|不希望/,
-  prefer: /重視|喜歡|偏好|在意|比較希望|習慣/,
+  prefer: /重視|喜歡|偏好|在意|比較希望|習慣|愛|興趣/,
   restricted: /個人|家庭|健康|身體|私下|宗教|政治|小孩/,
   todo: /提供|準備|寄送|寄|確認|回覆|安排|聯絡|追蹤|報價|試機|送樣/,
 };
@@ -166,17 +166,19 @@ function extractPrefs(sents: Sentence[], segments: Segment[], customer?: Custome
     const target = contact ? 'contact' : 'customer';
     const targetName = contact ? contact.name : shortName(customer);
     const sensitivity = RE.restricted.test(s.text) ? 'restricted' : 'normal';
-    const am = s.text.match(RE.avoid);
-    if (am && am.index !== undefined) {
-      const rest = s.text.slice(am.index + am[0].length).replace(/^(再|被|一直)/, '').split(/[,,。]/)[0];
-      out.push({ id: uid('p'), type: 'avoid', content: truncate(`避免${rest || s.text}`, 30), target, targetName, sensitivity, sourceText: s.text, sourceLabel: label(s.segId), decision: 'pending' });
-      return;
-    }
-    const pm = s.text.match(RE.prefer);
-    if (pm && pm.index !== undefined) {
-      const rest = s.text.slice(pm.index).split(/[,,。]/)[0];
-      out.push({ id: uid('p'), type: 'preference', content: truncate(rest, 30), target, targetName, sensitivity, sourceText: s.text, sourceLabel: label(s.segId), decision: 'pending' });
-    }
+    // 一句話可能同時有避免和偏好(「不喜歡面對面洽談,喜歡電訪」):逐個子句判斷
+    s.text.split(/[,，;；。]/).forEach((cl) => {
+      const am = cl.match(RE.avoid);
+      if (am && am.index !== undefined) {
+        const rest = cl.slice(am.index + am[0].length).replace(/^(再|被|一直)/, '').trim();
+        out.push({ id: uid('p'), type: 'avoid', content: truncate(`避免${rest || cl}`, 30), target, targetName, sensitivity, sourceText: s.text, sourceLabel: label(s.segId), decision: 'pending' });
+        return;
+      }
+      const pm = cl.match(RE.prefer);
+      if (pm && pm.index !== undefined) {
+        out.push({ id: uid('p'), type: 'preference', content: truncate(cl.slice(pm.index).trim(), 30), target, targetName, sensitivity, sourceText: s.text, sourceLabel: label(s.segId), decision: 'pending' });
+      }
+    });
   });
   return out.slice(0, 4);
 }

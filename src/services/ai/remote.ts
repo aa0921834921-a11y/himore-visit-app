@@ -548,7 +548,13 @@ export function createRemoteAi(): AiService {
         const list = categories[k] || [];
         return list.length ? { text: list.map((x) => x.text).join(';'), sourceSegmentIds: Array.from(new Set(list.flatMap((x) => x.sourceSegmentIds))) } : { text: '未知', sourceSegmentIds: [] };
       };
-      const visitKind: VisitKind = raw.visit_kind === 'general' ? 'general' : 'effective';
+      // 整理出任何客戶資訊(c2~c6、偏好、客戶資料、題目有回覆)就是有效拜訪;舊版 AI 伺服器誤判成一般拜訪時在這裡更正
+      const hasInfo =
+        (['c2', 'c3', 'c4', 'c5', 'c6'] as CategoryKey[]).some((k) => (categories[k] || []).length) ||
+        !!(raw.prefs || []).length ||
+        !!(raw.profile_updates || []).length ||
+        (raw.answers || []).some((a) => a.status === 'answered' || a.status === 'partial');
+      const visitKind: VisitKind = raw.visit_kind === 'general' && !hasInfo ? 'general' : 'effective';
       const firstSeg = (xs?: string[]) =>
         real.get(String((xs || [])[0] || "").trim());
 
@@ -576,7 +582,8 @@ export function createRemoteAi(): AiService {
         summary: { keyPoints: sum('c1'), needs: sum('c2'), competitors: sum('c5'), objections: sum('c6'), nextSteps: sum('c7') },
         categories,
         visitKind,
-        generalNotes: visitKind === 'general' ? (raw.general_notes || []).filter((x) => GENERAL_NOTES.includes(x)) : [],
+        // 接洽情況一律保留(同一次拜訪可同時有具體資訊與接洽情況);一般拜訪至少一項
+        generalNotes: ((notes) => (visitKind === 'general' && !notes.length ? ['其他接洽情況'] : notes))((raw.general_notes || []).filter((x) => GENERAL_NOTES.includes(x))),
         // 產業、客戶類型換成哈鏌正式分類(A–X 代碼、10 類)
         profileUpdates: normalizeProfileUpdates((raw.profile_updates || [])
           .filter((u) => FIELDS.includes(u.field) && (u.value?.trim() || u.contact_name))

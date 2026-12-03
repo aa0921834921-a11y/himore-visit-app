@@ -54,9 +54,9 @@ const CAT_RULES: { key: CategoryKey; re: RegExp; aspect: (t: string) => string |
     aspect: (t) => (/預算|萬/.test(t) ? '預算' : /試機/.test(t) ? '試機' : /報價|議價/.test(t) ? '報價' : /台/.test(t) ? '產品/數量' : '採購需求'),
   },
   { key: 'c3', re: /射出機|\d+\s*噸|設備|產線|擴廠|擴線|新廠|自動化|取件|周邊|故障|機台/, aspect: (t) => (/擴廠|擴線|新廠/.test(t) ? '擴廠計畫' : /自動化|取件/.test(t) ? '自動化現況' : /故障|問題/.test(t) ? '設備問題' : '射出機') },
-  { key: 'c4', re: /經理|廠長|主任|課長|協理|副理|老闆|決定|決策|窗口|簽核/, aspect: (t) => (/決定|決策|簽核/.test(t) ? '決策角色' : '接洽人') },
+  { key: 'c4', re: /經理|廠長|主任|課長|協理|副理|老闆|決定|決策|窗口|簽核|升職|升遷|調職|退休|出國|旅遊|結婚|生日|小孩|孩子|住院|搬家/, aspect: (t) => (/升職|升遷|調職|退休|出國|旅遊|結婚|生日|小孩|孩子|住院|搬家/.test(t) ? '近況' : /決定|決策|簽核/.test(t) ? '決策角色' : '接洽人') },
   { key: 'c5', re: /競品|比較|日系|德系|其他廠牌|對手|同業|供應商|市場/, aspect: () => '比較品牌/市場' },
-  { key: 'c6', re: /重視|在意|擔心|顧慮|不想|不喜歡|偏好|價格|品質|交期|售後|整合|比價/, aspect: (t) => (/擔心|顧慮|整合/.test(t) ? '整合疑慮' : /不想|不喜歡|偏好|LINE|電話/.test(t) ? '溝通與偏好' : '考量重點') },
+  { key: 'c6', re: /重視|在意|擔心|顧慮|不想|不喜歡|偏好|價格|品質|交期|售後|整合|比價|喜歡|愛|興趣|習慣|泡茶|聊天/, aspect: (t) => (/擔心|顧慮|整合/.test(t) ? '整合疑慮' : /不想|不喜歡|偏好|LINE|電話|電訪|面對面/.test(t) ? '溝通與偏好' : /喜歡|愛|興趣|習慣|泡茶|聊天/.test(t) ? '個人喜好' : '考量重點') },
   { key: 'c7', re: /下週|下次|明天|提供|回覆|寄|安排|再約|追蹤/, aspect: (t) => (/我|提供|寄|報價/.test(t) ? '我方承諾' : '下一步') },
 ];
 
@@ -90,13 +90,15 @@ const GENERAL: [string, RegExp][] = [
   ['暫無新增資訊', /暫無|沒有新|沒什麼變|維持原狀/],
 ];
 
-/** 有效拜訪:有任何具體拜訪資訊;一般拜訪:只有未遇窗口、無暇訪談等接洽情況 */
+// 企業文件的「具體拜訪資訊」:商機與訂單推進、客戶經營與資訊蒐集
+const CONCRETE = /需求|採購|設備|主機|周邊|取出機|汰換|增購|報價|試機|議價|訂單|關係|拜年|關懷|售後|保養|維修|擴廠|擴線|競品|市場|\d+\s*(噸|台|萬)/;
+
+/** 有效拜訪:有任何具體拜訪資訊;一般拜訪:只有未遇窗口、無暇訪談等接洽情況。接洽情況一律保留(有效拜訪也記錄) */
 export function detectVisitKind(sents: Sentence[], cats: Partial<Record<CategoryKey, CategoryItem[]>>): { kind: VisitKind; notes: string[] } {
   const notes = GENERAL.filter(([, re]) => sents.some((s) => re.test(s.text))).map(([n]) => n);
-  const concrete = (['c2', 'c3', 'c5', 'c6'] as CategoryKey[]).some((k) => (cats[k] || []).length) || sents.some((s) => /\d+\s*(噸|台|萬)/.test(s.text));
-  if (notes.length && !concrete) return { kind: 'general', notes };
-  if (!concrete && sents.length <= 2) return { kind: 'general', notes: notes.length ? notes : ['其他接洽情況'] };
-  return { kind: 'effective', notes: [] };
+  const concrete = (['c2', 'c3', 'c5', 'c6'] as CategoryKey[]).some((k) => (cats[k] || []).length) || sents.some((s) => CONCRETE.test(s.text));
+  if (!concrete) return { kind: 'general', notes: notes.length ? notes : ['其他接洽情況'] };
+  return { kind: 'effective', notes };
 }
 
 const PRODUCT_WORDS: [RegExp, string][] = [

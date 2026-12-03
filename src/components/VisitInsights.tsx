@@ -4,7 +4,8 @@ import { Button, Card, Chip, Field, IconButton, Row, Segmented, Txt } from './ui
 import { Sheet } from './Sheet';
 import { C, R, SP, T } from '../theme';
 import { CATEGORIES, FIELD_LABEL, GENERAL_NOTES, INFO_STATUS_LABEL, TARGET_LABEL } from '../store/options';
-import { categoriesOf, visitKindOf } from '../store/selectors';
+import { categoriesOf, questionById, visitKindRule } from '../store/selectors';
+import { useAppState } from '../store/store';
 import { CorrectionNote } from './CorrectionNote';
 import { NumText } from './NumText';
 import { isAcceptedUpdate } from '../store/actions';
@@ -18,10 +19,21 @@ type OpenSource = (ids: string[], title: string) => void;
 
 const STATUS_TONE: Record<InfoStatus, 'teal' | 'yellow' | 'gray'> = { explicit: 'teal', possible: 'yellow', pending: 'gray' };
 
-/** 有效拜訪/一般拜訪 */
+/** 有效拜訪/一般拜訪(企業規則):必答題只要有一題有回答到就是有效拜訪,自動判定、隨題庫回覆即時更新;
+ *  沒有使用題組時才由 AI 依內容判斷,業務可手動修改。接洽情況(未遇窗口等)一律保留。 */
 export function VisitKindCard({ v, editable, update }: { v: Visit; editable: boolean; update?: Update }) {
-  const kind = visitKindOf(v);
+  const s = useAppState();
+  const rule = visitKindRule(v);
+  const kind = rule.kind;
   const notes = v.ai?.generalNotes || [];
+  const codes = rule.answered.map((id) => questionById(s, id)?.code).filter(Boolean);
+  const reason = rule.byRule
+    ? kind === 'effective'
+      ? `必答題有回答到:${codes.join('、') || `${rule.answered.length} 題`}`
+      : `必答題都沒有回答到${editable ? '(在「題庫回覆」補上回覆就會變成有效拜訪)' : ''}`
+    : editable
+      ? '這次沒有使用題組,由 AI 依內容判斷,可修改'
+      : '';
   return (
     <Card style={{ marginBottom: SP.md }} tone={kind === 'general' ? 'warn' : 'default'}>
       <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
@@ -29,16 +41,16 @@ export function VisitKindCard({ v, editable, update }: { v: Visit; editable: boo
           <Txt size={T.small} weight="700" color={C.teal}>
             拜訪類別
           </Txt>
-          {editable ? (
+          {reason ? (
             <Txt size={T.tiny + 1} color={C.text3}>
-              有具體資訊就是有效拜訪;只有未遇窗口等接洽情況為一般拜訪。
+              {reason}
             </Txt>
           ) : null}
         </View>
-        {editable && update ? (
+        {editable && update && !rule.byRule ? (
           <Segmented
             value={kind}
-            onChange={(k) => update((a) => ({ ...a, visitKind: k, generalNotes: k === 'general' ? a.generalNotes?.length ? a.generalNotes : ['其他接洽情況'] : [] }))}
+            onChange={(k) => update((a) => ({ ...a, visitKind: k, generalNotes: k === 'general' && !a.generalNotes?.length ? ['其他接洽情況'] : a.generalNotes || [] }))}
             options={[
               { value: 'effective', label: '有效拜訪' },
               { value: 'general', label: '一般拜訪' },
@@ -49,8 +61,11 @@ export function VisitKindCard({ v, editable, update }: { v: Visit; editable: boo
           <Chip label={kind === 'effective' ? '有效拜訪' : '一般拜訪'} tone={kind === 'effective' ? 'teal' : 'yellow'} />
         )}
       </Row>
-      {kind === 'general' ? (
-        <Row style={{ flexWrap: 'wrap', marginTop: SP.sm }}>
+      {editable || notes.length ? (
+        <Row style={{ flexWrap: 'wrap', marginTop: SP.sm, alignItems: 'center' }} gap={6}>
+          <Txt size={T.tiny + 1} color={C.text2}>
+            接洽情況
+          </Txt>
           {(editable ? GENERAL_NOTES : notes).map((n) => {
             const on = notes.includes(n);
             return (
@@ -210,9 +225,13 @@ function ItemSheet({
             style={{ marginBottom: SP.md }}
           />
         </>
-      ) : f.status !== 'explicit' ? (
-        <Chip label={INFO_STATUS_LABEL[f.status]} tone={STATUS_TONE[f.status]} style={{ marginBottom: SP.md }} />
-      ) : null}
+      ) : (
+        // 唯讀(拜訪紀錄、主管審閱)展開時也看得到四項:來源、確認狀態、資訊時間、更新位置
+        <Row style={{ flexWrap: 'wrap', marginBottom: SP.md }} gap={6}>
+          <Chip label={`確認狀態:${INFO_STATUS_LABEL[f.status]}`} tone={STATUS_TONE[f.status]} />
+          {f.target ? <Chip label={`更新位置:${TARGET_LABEL[f.target]}`} tone="gray" /> : null}
+        </Row>
+      )}
       <Row gap={SP.md}>
         <View style={{ flex: 1 }}>
           <Field label="面向" value={f.aspect || ''} onChangeText={(t) => setF({ ...f, aspect: t })} placeholder="例:數量、預算" editable={editable} />

@@ -8,8 +8,9 @@ import { C, SP, T } from '../../theme';
 import { resetDemoData, showToast, useAppState } from '../../store/store';
 import { userById } from '../../store/selectors';
 import { updateSettings } from '../../store/actions';
-import { loadDemoScenario } from '../../store/demoScenario';
+import { loadDemoScenario, loadDemoTestSales } from '../../store/demoScenario';
 import { ai } from '../../services/ai';
+import { isActive as syncActive } from '../../services/sync';
 import { IntegrationPanel } from '../../components/IntegrationPanel';
 import { CustomerOptionsPanel } from '../../components/OptionsPanel';
 import { AiServerForm } from '../../components/AiServerForm';
@@ -126,6 +127,28 @@ export default function AdminSettings() {
                     } catch (e) {
                       alertDialog('無法載入', e instanceof Error ? e.message : String(e));
                     }
+                  }}
+                />
+              </View>
+              <View style={{ marginBottom: SP.md }}>
+                <Button
+                  title="建立測試業務(含行程)"
+                  small
+                  full={false}
+                  variant="secondary"
+                  onPress={async () => {
+                    const ok = await confirmDialog({
+                      title: '建立測試業務?',
+                      message:
+                        '新增業務帳號 test(密碼 1234,張志豪)、4 家示範客戶、3 筆已入庫拜訪與接下來兩週的行程(第 3 個工作天整天留空,方便示範找空檔)。再按一次會把日期更新到今天。' +
+                        (syncActive()
+                          ? '\n資料會同步到中央資料伺服器,重新登入、換裝置都還在。'
+                          : '\n⚠ 這台還沒連上中央資料伺服器:資料只存在這台,而且之後用伺服器帳號登入時會被伺服器上的資料取代。建議先到「AI 伺服器」設定好、登出再登入後再建立。'),
+                      ok: '建立',
+                    });
+                    if (!ok) return;
+                    const r = loadDemoTestSales();
+                    showToast(`已建立:${r.name}(帳號 ${r.account} / 密碼 ${r.password}),行程 ${r.schedules} 筆`, 'success');
                   }}
                 />
               </View>

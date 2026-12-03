@@ -710,3 +710,167 @@ export function loadDemoScenario(): DemoResult {
   audit('import', `載入專題 Demo 資料:客戶 ${customers.length} 家、拜訪 ${visits.length} 筆、行程 ${schedules.length} 筆`);
   return { customers: customers.length, visits: visits.length, schedules: schedules.length, todos: todos.length };
 }
+
+// =====================================================================================
+/**
+ * 錄影用測試業務(後台「系統設定 → 示範與測試 → 建立測試業務(含行程)」)
+ * - 帳號 test / 密碼 1234,姓名張志豪(業務三組);4 家虛構客戶歸他負責
+ * - 前 3 個工作天各 1 筆已入庫拜訪(2 筆有效、1 筆未遇窗口的一般拜訪),讓「拜訪成效」有數字
+ * - 今天起兩週的行程:上午、下午錯開,刻意留下整段空檔,方便主管在行事曆「找空檔」幫他安排
+ * - 編號固定(dm_t 開頭),重複按只會把日期更新到今天,不會重複新增;其他資料不動
+ */
+export interface TestSalesResult {
+  account: string;
+  password: string;
+  name: string;
+  schedules: number;
+  visits: number;
+}
+
+export function loadDemoTestSales(): TestSalesResult {
+  const s = getState();
+  const now = new Date();
+  const d = (n: number) => {
+    let x = new Date(now);
+    let k = n;
+    while (k !== 0) {
+      x = addDays(x, k < 0 ? -1 : 1);
+      if (x.getDay() !== 0 && x.getDay() !== 6) k += k < 0 ? 1 : -1;
+    }
+    if (n === 0 && (x.getDay() === 0 || x.getDay() === 6)) x = addDays(x, x.getDay() === 6 ? 2 : 1); // 週末錄影:從下週一開始排
+    return x;
+  };
+  const iso = (n: number, hm: string) => {
+    const [h, m] = hm.split(':').map(Number);
+    const x = d(n);
+    x.setHours(h, m, 0, 0);
+    return x.toISOString();
+  };
+  const ADMIN = demoUsers().admin || s.users.find((u) => u.role === 'admin')?.id || 'u_chen';
+  const existing = s.users.find((u) => u.account === 'test');
+  const T = existing?.id || 'dm_u_test';
+  const user = { id: T, account: 'test', password: existing?.password || '1234', name: existing?.name || '張志豪', team: existing?.team || '業務三組', role: 'sales' as const, active: true, createdAt: existing?.createdAt || iso(-10, '09:00') };
+
+  // ---------- 客戶(虛構) ----------
+  const ct = (id: string, name: string, title: string, department: string, decisionRole: string) => ({ id, name, title, department, decisionRole });
+  const base = { customerTypes: ['終端用戶-射出成型廠'], createdAt: iso(-30, '09:00'), ownerId: T };
+  const customers: Customer[] = [
+    { ...base, id: 'dm_t_c1', code: 'C100601', name: '鼎峰塑膠工業股份有限公司', category: '既有客戶', phone: '03-322-4518', addr: { city: '桃園市', district: '蘆竹區', street: '南工路一段 66 號' }, industries: ['O-家電、家庭用品'], products: ['家電外殼'], markets: ['家電'], machines: [{ id: 'dm_t_c1_m1', brand: '海天', tonnage: '450', qty: 8 }], automation: { level: '半自動化', processes: ['取件'] }, contacts: [ct('dm_t_c1_p1', '蔡經理', '生管經理', '生管部', '決策者'), ct('dm_t_c1_p2', '林組長', '成型組長', '製造部', '技術評估')] },
+    { ...base, id: 'dm_t_c2', code: 'C100602', name: '晉昌精密有限公司', category: '潛在客戶', phone: '04-2359-7720', addr: { city: '臺中市', district: '西屯區', street: '工業區三十路 12 號' }, industries: ['A-電腦與通訊設備、電機'], products: ['3C 電子零件'], markets: ['3C 電子'], machines: [{ id: 'dm_t_c2_m1', brand: '住友', tonnage: '130', qty: 12 }], contacts: [ct('dm_t_c2_p1', '高協理', '協理', '總經理室', '決策者')] },
+    { ...base, id: 'dm_t_c3', code: 'C100603', name: '宇翔車料股份有限公司', category: '重點客戶', phone: '06-595-3381', addr: { city: '臺南市', district: '新市區', street: '中山路 201 號' }, industries: ['C-汽車零配件'], products: ['汽車零件'], markets: ['汽車'], machines: [{ id: 'dm_t_c3_m1', brand: '震雄', tonnage: '850', qty: 4 }], contacts: [ct('dm_t_c3_p1', '吳廠長', '廠長', '製造部', '決策者'), ct('dm_t_c3_p2', '陳專員', '採購專員', '採購部', '採購窗口')] },
+    { ...base, id: 'dm_t_c4', code: 'C100604', name: '康禾醫療器材有限公司', category: '新客戶', phone: '037-58-2216', addr: { city: '苗栗縣', district: '竹南鎮', street: '科研路 9 號' }, industries: ['B-醫療用品'], products: ['醫療耗材'], markets: ['醫療'], contacts: [ct('dm_t_c4_p1', '謝主任', '品保主任', '品保部', '影響者')] },
+  ];
+
+  // ---------- 過去的拜訪(已入庫):2 筆有效、1 筆一般 ----------
+  const FIRST = s.questionSets.find((x) => x.defaultFirstVisit)?.id || 'qs_new';
+  const firstSet = s.questionSets.find((x) => x.id === FIRST);
+  const qids = (firstSet?.items || []).map((it) => it.questionId);
+  const qid = (i: number) => qids[i] || `q_q${i + 1}`;
+  const visits: Visit[] = [];
+  const schedules: Schedule[] = [];
+  const pastVisit = (id: string, day: number, time: string, cust: string, purpose: string, said: string[], answered: [number, string][], cats: Partial<Record<CategoryKey, string[]>>, general?: string[]) => {
+    const segs: Segment[] = said.map((t, k) => ({ id: `${id}_s${k + 1}`, source: 'dictation', text: t }));
+    const segIds = segs.map((x) => x.id);
+    const categories: Partial<Record<CategoryKey, CategoryItem[]>> = {};
+    (Object.keys(cats) as CategoryKey[]).forEach((k) => (categories[k] = (cats[k] || []).map((text, j) => ({ id: `${id}_${k}_${j}`, text, status: 'explicit', sourceSegmentIds: segIds.slice(0, 1) }))));
+    const joined = (k: CategoryKey) => (cats[k] || []).join(';') || '未知';
+    const answers: AnswerItem[] = qids.slice(0, 6).map((q, i) => {
+      const hit = answered.find(([n]) => n === i);
+      return { questionId: q || qid(i), required: true, status: hit ? 'answered' : 'uncovered', answer: hit ? hit[1] : '', sourceSegmentIds: hit ? segIds.slice(0, 1) : [] };
+    });
+    const at = iso(day, time);
+    const code = `V${String(d(day).getFullYear()).slice(2)}${pad(d(day).getMonth() + 1)}${pad(d(day).getDate())}-8${id.slice(-1)}`;
+    const schedId = `dm_t_s_${id.slice(-2)}`;
+    visits.push({
+      id,
+      code,
+      scheduleId: schedId,
+      customerId: cust,
+      salesId: T,
+      visitAt: at,
+      visitType: '初次',
+      questionSetId: FIRST,
+      purpose,
+      source: 'dictation',
+      status: 'confirmed',
+      upload: 'done',
+      stage: 5,
+      raw: { segments: segs, supplements: [] },
+      ai: {
+        mock: true,
+        visitKind: general ? 'general' : 'effective',
+        generalNotes: general || [],
+        purpose,
+        answers,
+        summary: { keyPoints: { text: joined('c1'), sourceSegmentIds: [] }, needs: { text: joined('c2'), sourceSegmentIds: [] }, competitors: { text: joined('c5'), sourceSegmentIds: [] }, objections: { text: joined('c6'), sourceSegmentIds: [] }, nextSteps: { text: joined('c7'), sourceSegmentIds: [] } },
+        categories,
+        facts: [],
+        uncertainties: [],
+        prefs: [],
+        todos: [],
+        insights: [],
+        generatedAt: at,
+      },
+      editCount: 1,
+      confirmedAt: iso(day, '18:00'),
+      confirmedBy: T,
+      createdAt: at,
+      updatedAt: iso(day, '18:00'),
+    } as Visit);
+    schedules.push({ id: schedId, date: ymd(d(day)), time, salesId: T, customerId: cust, visitType: '初次', questionSetId: FIRST, purpose, visitId: id, createdBy: T, createdAt: iso(day - 2, '17:00') });
+  };
+  pastVisit('dm_t_v01', -3, '10:00', 'dm_t_c1', '了解設備現況與汰換計畫',
+    ['今天見了蔡經理和林組長,主要了解他們成型課的設備狀況。', '目前有海天 450 噸 8 台,取件一半還是人工。', '蔡經理說明年想先汰換 3 台舊取出機,最在意交期和售後。', '我下週提供 450 噸用的取出機方案和報價。'],
+    [[0, '蔡經理(生管經理,決策者)、林組長(成型組長);了解設備與汰換計畫'], [2, '海天 450 噸 8 台,取件一半人工'], [3, '明年想先汰換 3 台舊取出機'], [4, '蔡經理決定,重視交期與售後'], [5, '下週提供方案與報價']],
+    { c1: ['了解成型課設備狀況與汰換計畫'], c2: ['明年預計汰換 3 台取出機'], c3: ['海天 450 噸 8 台,取件一半人工'], c6: ['最在意交期與售後'], c7: ['下週提供取出機方案與報價'] });
+  pastVisit('dm_t_v02', -2, '14:00', 'dm_t_c3', '自我介紹並了解產線',
+    ['吳廠長帶我看了一下產線,震雄 850 噸 4 台。', '他們主要做汽車保險桿,大件取出現在很吃人力。', '吳廠長愛泡茶,聊了很多,下次可以帶點茶葉。', '採購由陳專員對口,預算要等明年第一季。'],
+    [[0, '吳廠長(決策者)、陳專員(採購窗口);看產線'], [1, '汽車保險桿'], [2, '震雄 850 噸 4 台'], [4, '吳廠長決定,採購陳專員對口']],
+    { c1: ['參觀產線並自我介紹'], c3: ['震雄 850 噸 4 台,大件取出吃人力'], c4: ['採購由陳專員對口'], c6: ['吳廠長愛泡茶(個人喜好)'], c2: ['預算等明年第一季'] });
+  pastVisit('dm_t_v03', -1, '10:30', 'dm_t_c2', '初次拜訪高協理',
+    ['到了晉昌,高協理臨時被叫去開會,沒見到。', '跟櫃台留了名片和型錄,約下週再來。'],
+    [],
+    { c1: ['高協理臨時開會未見到,留下名片與型錄'], c7: ['下週再約'] },
+    ['未遇窗口']);
+
+  // ---------- 接下來兩週的行程:刻意留空檔 ----------
+  const S = (id: string, day: number, time: string, endTime: string, cust: string, type: '初次' | '複訪', purpose: string, byAdmin = false): Schedule => ({
+    id,
+    date: ymd(d(day)),
+    time,
+    endTime,
+    salesId: T,
+    customerId: cust,
+    visitType: type,
+    questionSetId: FIRST,
+    purpose,
+    createdBy: byAdmin ? ADMIN : T,
+    createdAt: iso(-1, '17:00'),
+  });
+  schedules.push(
+    S('dm_t_s11', 0, '09:30', '11:00', 'dm_t_c4', '初次', '初次拜訪,了解醫材產線'),
+    S('dm_t_s12', 0, '15:00', '16:00', 'dm_t_c1', '複訪', '說明取出機方案與報價'),
+    S('dm_t_s13', 1, '10:00', '12:00', 'dm_t_c3', '複訪', '送大件取出案例資料', true),
+    S('dm_t_s14', 2, '13:30', '15:00', 'dm_t_c2', '初次', '再次拜訪高協理'),
+    // 第 3 個工作天整天空著:錄影時由主管在這裡「找空檔」安排
+    S('dm_t_s15', 4, '09:00', '10:30', 'dm_t_c1', '複訪', '安排試機時間'),
+    S('dm_t_s16', 4, '14:00', '16:00', 'dm_t_c3', '複訪', '吳廠長確認預算與時程'),
+    S('dm_t_s17', 5, '10:30', '11:30', 'dm_t_c4', '複訪', '送無塵規格書'),
+    S('dm_t_s18', 6, '14:30', '16:00', 'dm_t_c2', '複訪', '提供 130 噸取出機報價'),
+    S('dm_t_s19', 7, '09:30', '11:00', 'dm_t_c1', '複訪', '試機'),
+  );
+
+  const upsert = <X extends { id: string }>(list: X[], items: X[]) => {
+    const ids = new Set(items.map((x) => x.id));
+    return [...list.filter((x) => !ids.has(x.id)), ...items];
+  };
+  setState((st: AppState) => ({
+    ...st,
+    users: upsert(st.users, [user]),
+    customers: upsert(st.customers, customers),
+    visits: upsert(st.visits, visits),
+    schedules: upsert(st.schedules, schedules),
+  }));
+  audit('import', `建立測試業務 ${user.name}(帳號 ${user.account}):客戶 ${customers.length} 家、拜訪 ${visits.length} 筆、行程 ${schedules.length} 筆`);
+  return { account: user.account, password: user.password, name: user.name, schedules: schedules.length, visits: visits.length };
+}

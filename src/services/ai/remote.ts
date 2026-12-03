@@ -683,7 +683,7 @@ export interface CompanyLookupResult {
   items: string[];
   website: string;
   website_ok: boolean;
-  suggest: { customer_types?: string[]; industries?: string[]; products?: string[]; employee_scale?: string; summary?: string };
+  suggest: { identities?: string[]; customer_types?: string[]; industries?: string[]; products?: string[]; employee_scale?: string; summary?: string };
   errors: string[];
 }
 

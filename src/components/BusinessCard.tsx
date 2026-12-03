@@ -21,12 +21,12 @@ function lookupRows(r: CompanyLookupResult, card: Partial<Customer>): LookupRow[
   const rows: LookupRow[] = [];
   const g = r.registry;
   if (g) {
-    if (g.name && g.name !== card.name) rows.push({ key: 'name', label: '公司登記名稱', value: g.name, source: '商工登記', on: false, note: `名片:${card.name || '—'}`, apply: (c) => ({ ...c, name: g.name }) });
-    if (g.tax_id) rows.push({ key: 'taxId', label: '統一編號', value: g.tax_id, source: '商工登記', on: !card.taxId || card.taxId === g.tax_id, note: card.taxId && card.taxId !== g.tax_id ? `名片:${card.taxId}` : undefined, apply: (c) => ({ ...c, taxId: g.tax_id }) });
-    if (g.responsible) rows.push({ key: 'principal', label: '負責人', value: g.responsible, source: '商工登記', on: !card.principal, apply: (c) => ({ ...c, principal: g.responsible }) });
+    if (g.name && g.name !== card.name) rows.push({ key: 'name', label: '公司登記名稱', value: g.name, source: '商工登記', on: true, note: `名片:${card.name || '—'}`, apply: (c) => ({ ...c, name: g.name }) });
+    if (g.tax_id) rows.push({ key: 'taxId', label: '統一編號', value: g.tax_id, source: '商工登記', on: true, note: card.taxId && card.taxId !== g.tax_id ? `名片:${card.taxId}` : undefined, apply: (c) => ({ ...c, taxId: g.tax_id }) });
+    if (g.responsible) rows.push({ key: 'principal', label: '負責人', value: g.responsible, source: '商工登記', on: true, apply: (c) => ({ ...c, principal: g.responsible }) });
     if (g.address) {
       const hasCardAddr = !!(card.addr?.city || card.addr?.street);
-      rows.push({ key: 'addr', label: '登記地址', value: g.address, source: '商工登記', on: !hasCardAddr, note: hasCardAddr ? '名片已有地址(可能是工廠地址),預設以名片為準' : undefined, apply: (c) => ({ ...c, addr: g.addr ? { city: g.addr.city || undefined, district: g.addr.district || undefined, street: g.addr.street || undefined } : c.addr }) });
+      rows.push({ key: 'addr', label: '登記地址', value: g.address, source: '商工登記', on: true, note: hasCardAddr ? '名片上的地址可能是工廠地址,不需要時可取消勾選' : undefined, apply: (c) => ({ ...c, addr: g.addr ? { city: g.addr.city || undefined, district: g.addr.district || undefined, street: g.addr.street || undefined } : c.addr }) });
     }
   }
   if (r.website && r.website_ok && !card.website) rows.push({ key: 'website', label: '網址', value: r.website, source: '官網', on: true, apply: (c) => ({ ...c, website: r.website }) });
@@ -34,6 +34,7 @@ function lookupRows(r: CompanyLookupResult, card: Partial<Customer>): LookupRow[
   if (sg.customer_types?.length) rows.push({ key: 'types', label: '客戶類型', value: sg.customer_types.join('、'), source: 'AI 建議', on: true, apply: (c) => ({ ...c, customerTypes: sg.customer_types }) });
   if (sg.industries?.length) rows.push({ key: 'industries', label: '所屬產業', value: sg.industries.join('、'), source: 'AI 建議', on: true, apply: (c) => ({ ...c, industries: sg.industries }) });
   if (sg.products?.length) rows.push({ key: 'products', label: '射出產品', value: sg.products.join('、'), source: 'AI 建議', on: true, apply: (c) => ({ ...c, products: sg.products }) });
+  if (sg.identities?.length) rows.push({ key: 'identities', label: '客戶身分', value: sg.identities.join('、'), source: 'AI 建議', on: true, apply: (c) => ({ ...c, identities: sg.identities }) });
   if (sg.employee_scale) rows.push({ key: 'scale', label: '員工規模', value: sg.employee_scale, source: 'AI 建議', on: true, apply: (c) => ({ ...c, employeeScale: sg.employee_scale }) });
   return rows;
 }

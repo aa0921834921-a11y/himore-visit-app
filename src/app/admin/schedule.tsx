@@ -188,9 +188,10 @@ export default function AdminCalendar() {
   };
 
   /* ---------- 共用:虛線 + 安排框 ---------- */
-  const addBox = ({ onPress, h = 40, label }: { onPress: () => void; h?: number; label?: string }) => (
+  const addBox = ({ onPress, h = 40, label, hidden }: { onPress: () => void; h?: number; label?: string; hidden?: boolean }) => (
     <Pressable
       onPress={onPress}
+      pointerEvents={hidden ? 'none' : 'auto'}
       accessibilityRole="button"
       accessibilityLabel={label || '安排拜訪'}
       style={({ pressed }) => [
@@ -198,7 +199,7 @@ export default function AdminCalendar() {
           height: h,
           justifyContent: 'center',
           alignItems: 'center',
-          opacity: pressed ? 0.7 : 1,
+          opacity: hidden ? 0 : pressed ? 0.7 : 1,
         },
       ]}
     >
@@ -254,12 +255,12 @@ export default function AdminCalendar() {
               return (
                 <Pressable key={d} onHoverIn={() => setHover(k)} onHoverOut={() => setHover((h) => (h === k ? '' : h))} style={[styles.dayCell, { width: colW }, d === today && styles.todayCol]}>
                   {items.map((x) => eventChip(x, false, colW < 120))}
-                  {!items.length || hover === k
-                    ? addBox({
-                        h: items.length ? 30 : 40,
-                        onPress: () => openNew(d, u.id),
-                      })
-                    : null}
+                  {/* 已有行程的格子也先留好「+」的位置,滑鼠移過去才顯示;不然格子會忽高忽低、畫面閃動 */}
+                  {addBox({
+                    h: items.length ? 30 : 40,
+                    hidden: items.length > 0 && hover !== k,
+                    onPress: () => openNew(d, u.id),
+                  })}
                 </Pressable>
               );
             })}

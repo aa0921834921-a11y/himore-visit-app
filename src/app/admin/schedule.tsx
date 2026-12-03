@@ -78,14 +78,18 @@ export default function AdminCalendar() {
   const [pickSales, setPickSales] = useState(false);
   const [selId, setSelId] = useState('');
   const [selDay, setSelDay] = useState(today);
+  // 月檢視:點了某一天才打開右側當天清單(沒選的時候月曆滿版)
+  const [dayOpen, setDayOpen] = useState(false);
   const [hover, setHover] = useState('');
   const { width: winW } = useWindowDimensions();
   const aiPanel = useAssistantPanelOpen();
   // 週/日檢視依視窗寬度排滿(側邊欄 250、頁面內距、右側詳細面板 330),不夠才左右捲動
   // 日檢視的時間軸需要寬度,右側詳細面板改放到下方
   // AI 助理側欄打開時讓出寬度;主畫面太窄就把右側詳細面板改放到下方
+  // 沒選任何行程/日期時行事曆左右滿版;選了才縮窄、右側跳出詳細面板
   const avail = winW - (wide && aiPanel ? PANEL_W : 0);
-  const sideRight = wide && mode !== 'day' && avail - 250 - 56 >= 980;
+  const hasSide = !!selId || (mode === 'month' && dayOpen);
+  const sideRight = wide && hasSide && avail - 250 - 56 >= 980;
   const innerW = sideRight ? avail - 250 - 56 - 346 - 44 : wide ? avail - 250 - 56 - 44 : winW - 32 - 58;
   const colW = Math.max(88, Math.floor((innerW - NAME_W - 4) / 7));
   const [sheet, setSheet] = useState<{
@@ -141,7 +145,10 @@ export default function AdminCalendar() {
   const openEdit = (x: Schedule) => setSheet({ key: 1, editing: x, date: x.date });
   const pickEvent = (x: Schedule) => {
     setSelId(x.id);
-    if (mode === 'month') setSelDay(x.date);
+    if (mode === 'month') {
+      setSelDay(x.date);
+      setDayOpen(true);
+    }
   };
 
   /* ---------- 共用:行程小卡 ---------- */
@@ -411,13 +418,18 @@ export default function AdminCalendar() {
             const c = { done: 0, scheduled: 0, cancelled: 0 } as Record<St, number>;
             items.forEach((x) => (c[scheduleStatus(s, x)] += 1));
             const mgr = items.filter(isManagerArranged).length;
-            const on = d === selDay;
+            const on = dayOpen && d === selDay;
             return (
               <Pressable
                 key={d}
                 onPress={() => {
-                  setSelDay(d);
                   setSelId('');
+                  // 再點一次同一天就收起右側清單
+                  if (on) setDayOpen(false);
+                  else {
+                    setSelDay(d);
+                    setDayOpen(true);
+                  }
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={`${md(d)} ${items.length} 個行程`}
@@ -499,15 +511,29 @@ export default function AdminCalendar() {
   const dayList = mode === 'month' ? s.schedules.filter((x) => x.date === selDay && sales.some((u) => u.id === x.salesId)).sort((p, q) => p.time.localeCompare(q.time)) : [];
   const side = (
     <View style={{ gap: SP.lg }}>
-      {mode === 'month' ? (
+      {mode === 'month' && dayOpen ? (
         <GlassFrame kind="row" padding={14}>
           <Row style={{ justifyContent: 'space-between', marginBottom: SP.sm }}>
             <Txt size={T.h3} weight="800">
               {selDay.replace(/-/g, '/')}(週{WK0[parseYmd(selDay).getDay()]})
             </Txt>
-            <Txt size={T.small} color={C.text2}>
-              {dayList.length} 個行程
-            </Txt>
+            <Row gap={SP.md}>
+              <Txt size={T.small} color={C.text2}>
+                {dayList.length} 個行程
+              </Txt>
+              <Pressable
+                onPress={() => {
+                  setDayOpen(false);
+                  setSelId('');
+                }}
+                hitSlop={10}
+                accessibilityLabel="關閉"
+              >
+                <Txt size={18} weight="800" color={C.text2}>
+                  ✕
+                </Txt>
+              </Pressable>
+            </Row>
           </Row>
           <View style={{ gap: 8 }}>{dayList.map((x) => eventChip(x, true))}</View>
           <View style={{ marginTop: SP.md }}>
@@ -553,6 +579,7 @@ export default function AdminCalendar() {
             onChange={(v) => {
               setMode(v);
               setSelId('');
+              setDayOpen(false);
             }}
             options={[
               { value: 'day', label: '日' },
@@ -674,14 +701,16 @@ export default function AdminCalendar() {
             ) : null}
           </Row>
         </View>
-        <View
-          style={{
-            width: sideRight ? 330 : wide && sel ? 520 : undefined,
-            alignSelf: sideRight || (wide && sel) ? 'flex-start' : 'stretch',
-          }}
-        >
-          {side}
-        </View>
+        {hasSide ? (
+          <View
+            style={{
+              width: sideRight ? 330 : wide && sel ? 520 : undefined,
+              alignSelf: sideRight || (wide && sel) ? 'flex-start' : 'stretch',
+            }}
+          >
+            {side}
+          </View>
+        ) : null}
       </View>
 
       <Sheet visible={pickSales} onClose={() => setPickSales(false)} title="選擇業務" center>

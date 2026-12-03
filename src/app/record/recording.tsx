@@ -3,7 +3,7 @@ import { Image, Pressable, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Header, Screen } from "../../components/Screen";
 import { GlowChip } from "../../components/ListUI";
-import { FLOW, LOGIN } from "../../assets";
+import { FLOW } from "../../assets";
 import {
   Button,
   Card,
@@ -180,7 +180,7 @@ export default function Recording() {
         </Txt>
         {parts.length ? (
           <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: 2 }}>
-            已自動保存 {parts.length} 段(每 20 分鐘存一次)
+            已自動保存 {parts.length} 段
           </Txt>
         ) : null}
       </View>
@@ -255,12 +255,7 @@ export default function Recording() {
         </Txt>
       ) : null}
 
-      <Row style={{ marginTop: SP.lg, marginBottom: SP.lg, justifyContent: "center" }} gap={8}>
-        <Image source={LOGIN.info} style={{ width: 20, height: 20 }} />
-        <Txt size={T.small} color={C.text2} style={{ flexShrink: 1 }}>
-          錄音完成後才會轉成文字。錄音中可以關掉螢幕省電(App 版)
-        </Txt>
-      </Row>
+      <View style={{ height: SP.lg }} />
 
       {qItems.length ? (
         <Card>

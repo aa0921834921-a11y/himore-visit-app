@@ -9,7 +9,7 @@ import { updateSettings } from '../store/actions';
 import { OPTION_META, optionsOf } from '../store/options';
 import type { OptionKey } from '../types';
 
-function OptionList({ title, hint, items, defaults, onChange, placeholder }: { title: string; hint: string; items: string[]; defaults: string[]; onChange: (x: string[]) => void; placeholder: string }) {
+function OptionList({ title, items, defaults, onChange, placeholder }: { title: string; items: string[]; defaults: string[]; onChange: (x: string[]) => void; placeholder: string }) {
   const [t, setT] = useState('');
   const changed = items.length !== defaults.length || items.some((x, i) => x !== defaults[i]);
   // 移除前先確認,避免誤觸就不見
@@ -23,7 +23,7 @@ function OptionList({ title, hint, items, defaults, onChange, placeholder }: { t
   };
   return (
     <View style={{ marginBottom: SP.lg }}>
-      <Row style={{ justifyContent: 'space-between' }}>
+      <Row style={{ justifyContent: 'space-between', marginBottom: SP.sm }}>
         <Txt weight="700">{title}</Txt>
         {changed ? (
           <Pressable onPress={restore} hitSlop={8} accessibilityRole="button">
@@ -33,13 +33,10 @@ function OptionList({ title, hint, items, defaults, onChange, placeholder }: { t
           </Pressable>
         ) : null}
       </Row>
-      <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.sm }}>
-        {hint}
-      </Txt>
       <Row style={{ flexWrap: 'wrap', marginBottom: SP.sm }}>
         {items.length === 0 ? (
           <Txt size={T.small} color={C.yellow}>
-            目前沒有任何選項,表單會無法選擇。可按右上「恢復預設」或在下方新增。
+            目前沒有選項,表單會無法選擇
           </Txt>
         ) : null}
         {items.map((x) => (
@@ -76,11 +73,8 @@ export function CustomerOptionsPanel() {
   };
   return (
     <Panel title="客戶資料選項">
-      <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.md }}>
-        客戶檔案與聯絡人表單的下拉選項。移除選項不會影響已填寫的客戶;客戶類型、所屬產業、射出機廠牌已套用哈鏌正式分類。
-      </Txt>
       {keys.map((k) => (
-        <OptionList key={k} title={OPTION_META[k].label} hint={OPTION_META[k].hint} items={optionsOf(s, k)} defaults={OPTION_META[k].defaults} onChange={(x) => change(k, x)} placeholder={`新增${OPTION_META[k].label}`} />
+        <OptionList key={k} title={OPTION_META[k].label} items={optionsOf(s, k)} defaults={OPTION_META[k].defaults} onChange={(x) => change(k, x)} placeholder={`新增${OPTION_META[k].label}`} />
       ))}
     </Panel>
   );

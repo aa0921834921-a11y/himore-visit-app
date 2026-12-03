@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { Button, Field, Notice, Row, Toggle, Txt } from './ui';
-import { C, SP, T } from '../theme';
+import { SP } from '../theme';
 import { showToast, useAppState } from '../store/store';
 import { updateSettings } from '../store/actions';
 import { checkServer, type ServerHealth } from '../services/ai/remote';
@@ -37,18 +37,12 @@ export function AiServerForm({ onSaved }: { onSaved?: () => void }) {
 
   return (
     <View>
-      <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.md }}>
-        填入本機 AI 伺服器的網址(執行 tunnel.bat 後出現的 https://….trycloudflare.com)與 config.bat 裡的 API_KEY。填了就改用真實 AI;清除就回到模擬 AI。設定只存在這台裝置。
-      </Txt>
-      <Field label="AI 伺服器網址" value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" placeholder="https://xxxx-xxxx.trycloudflare.com" error={urlBad ? '網址要以 https:// 開頭' : undefined} />
+      <Field label="AI 伺服器網址" value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" placeholder="https://…" error={urlBad ? '網址要以 https:// 開頭' : undefined} />
       <Field label="API 金鑰" value={key} onChangeText={setKey} autoCapitalize="none" secureTextEntry placeholder="config.bat 的 API_KEY" />
       <Row style={{ justifyContent: 'space-between', marginBottom: SP.md }}>
-        <View style={{ flex: 1 }}>
-          <Txt weight="600">分辨說話者</Txt>
-          <Txt size={T.tiny + 1} color={C.text3}>
-            伺服器需設定 HF_TOKEN 才有作用
-          </Txt>
-        </View>
+        <Txt weight="600" style={{ flex: 1 }}>
+          分辨說話者
+        </Txt>
         <Toggle value={diar} onChange={setDiar} />
       </Row>
 

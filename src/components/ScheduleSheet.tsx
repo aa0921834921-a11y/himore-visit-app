@@ -163,12 +163,10 @@ export function ScheduleSheet({
         <View style={styles.gap} />
         <GlassFieldRow icon={RUI.layers} label="題組" onPress={() => setPick('set')} right={down}>
           <Txt weight="800" color={set ? C.text : C.text3} numberOfLines={1}>
-            {set?.name || '選擇題組'}
+            {set?.name || '選擇題組(可略過)'}
           </Txt>
         </GlassFieldRow>
-        <Txt size={T.tiny + 1} color={C.text3} style={{ textAlign: 'right', marginTop: 2, marginBottom: SP.sm }}>
-          可略過
-        </Txt>
+        <View style={{ height: SP.md }} />
         <GlassFrame kind="row" padding={12}>
           <Row gap={SP.sm}>
             <Image source={CAL.icPencil} style={{ width: 22, height: 22 }} />

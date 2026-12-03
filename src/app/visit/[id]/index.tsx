@@ -6,7 +6,6 @@ import {
   Button,
   Card,
   Chip,
-  FactChip,
   KeyValue,
   Notice,
   Row,
@@ -15,7 +14,7 @@ import {
   Txt,
 } from "../../../components/ui";
 import { SegmentList } from "../../../components/SourceSheet";
-import { AttachmentList, VisitFiles } from "../../../components/Attachments";
+import { visitFiles, VisitFiles } from "../../../components/Attachments";
 import { CategoryList, VisitKindCard } from "../../../components/VisitInsights";
 import { CorrectionNote } from "../../../components/CorrectionNote";
 import { C, SP, T } from "../../../theme";
@@ -55,6 +54,10 @@ export default function VisitDetail() {
   const c = customerById(s, v.customerId);
   const a = v.ai;
   const todos = s.todos.filter((t) => t.visitId === v.id);
+  const purpose = purposeOf(v, s);
+  const setName = setById(s, v.questionSetId)?.name;
+  const sups = (v.raw.supplements || []).filter((x) => x.text);
+  const hasFiles = sups.length > 0 || visitFiles(v).length > 0;
 
   return (
     <Screen bg="base" header={<Header title="拜訪紀錄" sub={v.code} />}>
@@ -64,12 +67,11 @@ export default function VisitDetail() {
         </Txt>
         <KeyValue k="拜訪時間" v={fmtDateTime(v.visitAt)} />
         <KeyValue k="業務" v={userById(s, v.salesId)?.name} />
-        <KeyValue k="拜訪目的" v={purposeOf(v, s)} />
-        <KeyValue k="題組" v={setById(s, v.questionSetId)?.name} />
-        <KeyValue
-          k="確認時間"
-          v={v.confirmedAt ? fmtDateTime(v.confirmedAt) : undefined}
-        />
+        {purpose ? <KeyValue k="拜訪目的" v={purpose} /> : null}
+        {setName ? <KeyValue k="題組" v={setName} /> : null}
+        {v.confirmedAt ? (
+          <KeyValue k="確認時間" v={fmtDateTime(v.confirmedAt)} />
+        ) : null}
         <Row style={{ marginTop: SP.sm }}>
           <Chip
             label={v.raw.audioImported ? "匯入錄音" : SRC[v.source]}
@@ -121,42 +123,24 @@ export default function VisitDetail() {
 
       {tab === "summary" && a ? (
         <>
-          {a.facts.length ? (
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                marginBottom: SP.sm,
-              }}
-            >
-              {a.facts.map((f) => (
-                <FactChip key={f.id} label={f.text} />
-              ))}
-            </View>
-          ) : null}
           <VisitKindCard v={v} editable={false} />
           <CategoryList v={v} editable={false} compact />
-          {v.raw.supplements?.length || v.raw.attachments?.length ? (
+          {hasFiles ? (
             <>
-              <SectionTitle title="附件與補充" />
-              {(v.raw.supplements || []).map((x) => (
+              <SectionTitle title="附件與檔案" />
+              {sups.map((x) => (
                 <Txt
                   key={x.id}
                   size={T.small}
                   color={C.text2}
                   style={{ marginBottom: 4 }}
                 >
-                  ・{x.kind === "text" ? "補充文字" : "補充口述"}:
-                  {x.text || "(錄音)"}
+                  ・{x.kind === "text" ? "補充文字" : "補充口述"}:{x.text}
                 </Txt>
               ))}
-              {v.raw.attachments?.length ? (
-                <AttachmentList items={v.raw.attachments} visit={v} />
-              ) : null}
+              <VisitFiles v={v} />
             </>
           ) : null}
-          <SectionTitle title="原始檔案下載" />
-          <VisitFiles v={v} />
           {todos.length ? (
             <>
               <SectionTitle title="待辦" />

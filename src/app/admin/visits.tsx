@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { AdminTable, CardStats, PageTitle, Pager, Panel } from '../../components/admin';
-import { Button, Checkbox, Chip, Field, Notice, Row, Segmented, Txt } from '../../components/ui';
+import { Button, Checkbox, Chip, Field, Row, Segmented, Txt } from '../../components/ui';
 import { CustomerPicker } from '../../components/Pickers';
 import { C, SP, T } from '../../theme';
 import { showToast, useAppState } from '../../store/store';
@@ -36,7 +36,7 @@ const RANGES: { label: string; range: () => [string, string] }[] = [
   { label: '近 30 天', range: () => [ymd(addDays(new Date(), -29)), ymd()] },
 ];
 
-// B4 拜訪紀錄與匯出(T-B4-04~T-B4-17):篩選業務、客戶、日期、狀態;下載 CSV;ERP 自動拋送待決定
+// B4 拜訪紀錄與匯出(T-B4-04~T-B4-17):篩選業務、客戶、日期、狀態;下載 CSV、原始檔 ZIP
 export default function AdminVisits() {
   const s = useAppState();
   const now = new Date();
@@ -103,7 +103,7 @@ export default function AdminVisits() {
             <View style={{ flex: 1, minWidth: 240 }}>
               <Txt weight="800">中央資料伺服器</Txt>
               <Txt size={T.small} color={C.text2}>
-                所有業務的拜訪紀錄都已同步到這裡。「下載原始檔 ZIP」會依下方篩選的業務、客戶、日期打包:每筆拜訪一個資料夾,含報告摘要、拜訪資料與原始錄音/照片/檔案(錄音保留 30 天)。
+                原始檔 ZIP 依下方篩選打包;錄音保留 30 天。
               </Txt>
             </View>
             <Checkbox checked={withAudio} onPress={() => setWithAudio((x) => !x)} label="包含錄音檔" />
@@ -258,13 +258,8 @@ export default function AdminVisits() {
       </Txt>
       <Pager page={page} pages={pages} onChange={setPage} />
 
-      <Panel style={{ marginTop: SP.lg }} title="CSV 匯出說明">
-        <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.sm }}>
-          CSV 欄位:客戶(編號、名稱、統編、狀態、所屬產業)+拜訪互動(日期、人員、類型、有效/一般拜訪、目的、需求、追蹤事項)+題目與回覆+七大資訊分類各一欄+客戶資料更新、偏好與避免事項、補充內容、附件、確認時間。檔案為
-          UTF-8,可直接用 Excel 開啟。
-        </Txt>
-        <Checkbox checked={restricted} onPress={() => setRestricted(!restricted)} label="包含「限定」敏感度的偏好與避免事項" sub="標為「限定」敏感度的偏好與避免事項,預設不匯出" />
-        <Notice tone="gray" icon="sync" text="對外串接(Webhook / API):請到「系統設定 → 對外串接」設定;目前為預留,只排入佇列不實際送出。" />
+      <Panel style={{ marginTop: SP.lg }} title="CSV 匯出">
+        <Checkbox checked={restricted} onPress={() => setRestricted(!restricted)} label="包含「限定」敏感度的偏好與避免事項" />
       </Panel>
 
       <CustomerPicker

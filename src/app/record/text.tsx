@@ -157,13 +157,6 @@ export default function TextInputScreen() {
           </Pressable>
           {assist ? (
             <View style={{ marginTop: SP.sm }}>
-              <Txt
-                size={T.tiny + 1}
-                color={C.text3}
-                style={{ marginBottom: SP.xs }}
-              >
-                點題目可插入到內容中,方便逐題填寫
-              </Txt>
               {set.items.map((it) => {
                 const q = questionById(s, it.questionId);
                 return (

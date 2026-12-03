@@ -28,9 +28,11 @@ export function VisitKindCard({ v, editable, update }: { v: Visit; editable: boo
           <Txt size={T.small} weight="700" color={C.teal}>
             拜訪類別
           </Txt>
-          <Txt size={T.tiny + 1} color={C.text3}>
-            有具體資訊就是有效拜訪;只有未遇窗口等接洽情況為一般拜訪。與是否成交無關。
-          </Txt>
+          {editable ? (
+            <Txt size={T.tiny + 1} color={C.text3}>
+              有具體資訊就是有效拜訪;只有未遇窗口等接洽情況為一般拜訪。
+            </Txt>
+          ) : null}
         </View>
         {editable && update ? (
           <Segmented
@@ -60,11 +62,6 @@ export function VisitKindCard({ v, editable, update }: { v: Visit; editable: boo
             );
           })}
         </Row>
-      ) : null}
-      {kind === 'general' ? (
-        <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.xs }}>
-          一般拜訪也會保留在拜訪履歷,作為日後分析客戶的依據。
-        </Txt>
       ) : null}
     </Card>
   );
@@ -99,7 +96,7 @@ export function CategoryList({ v, editable, update, onSource, compact }: { v: Vi
                 </View>
                 <View style={{ flex: 1 }}>
                   <Txt weight="700">{cat.title}</Txt>
-                  {!compact ? (
+                  {editable && !compact ? (
                     <Txt size={T.tiny + 1} color={C.text3} numberOfLines={1}>
                       {cat.aspects}
                     </Txt>
@@ -121,12 +118,13 @@ export function CategoryList({ v, editable, update, onSource, compact }: { v: Vi
                 <Pressable key={it.id} onPress={() => setEdit({ key: cat.key, item: it })} style={({ pressed }) => [styles.item, pressed && { opacity: 0.8 }]}>
                   <Txt size={T.small}>{it.text}</Txt>
                   <CorrectionNote v={v} text={it.text} />
-                  <Row style={{ flexWrap: 'wrap', marginTop: 4 }} gap={4}>
-                    {it.aspect ? <Chip label={it.aspect} tone="gray" /> : null}
-                    <Chip label={INFO_STATUS_LABEL[it.status]} tone={STATUS_TONE[it.status]} />
-                    {it.infoTime ? <Chip label={it.infoTime} tone="gray" icon="calendar" /> : null}
-                    {it.target ? <Chip label={`→ ${TARGET_LABEL[it.target]}`} tone="orange" /> : null}
-                  </Row>
+                  {it.aspect || it.infoTime || it.status !== 'explicit' ? (
+                    <Row style={{ flexWrap: 'wrap', marginTop: 4 }} gap={4}>
+                      {it.aspect ? <Chip label={it.aspect} tone="gray" /> : null}
+                      {it.status !== 'explicit' ? <Chip label={INFO_STATUS_LABEL[it.status]} tone={STATUS_TONE[it.status]} /> : null}
+                      {it.infoTime ? <Chip label={it.infoTime} tone="gray" icon="calendar" /> : null}
+                    </Row>
+                  ) : null}
                 </Pressable>
               ))
             ) : (
@@ -137,11 +135,6 @@ export function CategoryList({ v, editable, update, onSource, compact }: { v: Vi
           </Card>
         );
       })}
-      {!compact ? (
-        <Txt size={T.tiny + 1} color={C.text3} style={{ marginBottom: SP.md }}>
-          未提及可留空;不確定不推定。點任一筆可查看來源、確認狀態、資訊時間與更新位置。
-        </Txt>
-      ) : null}
 
       {edit ? (
         <ItemSheet
@@ -204,19 +197,21 @@ function ItemSheet({
       }
     >
       <Field label="內容" value={f.text} onChangeText={(t) => setF({ ...f, text: t })} multiline editable={editable} />
-      <Txt size={T.small} weight="600" color={C.text2} style={{ marginBottom: 6 }}>
-        確認狀態
-      </Txt>
       {editable ? (
-        <Segmented
-          value={f.status}
-          onChange={(st) => setF({ ...f, status: st })}
-          options={(['explicit', 'possible', 'pending'] as InfoStatus[]).map((st) => ({ value: st, label: INFO_STATUS_LABEL[st] }))}
-          style={{ marginBottom: SP.md }}
-        />
-      ) : (
+        <>
+          <Txt size={T.small} weight="600" color={C.text2} style={{ marginBottom: 6 }}>
+            確認狀態
+          </Txt>
+          <Segmented
+            value={f.status}
+            onChange={(st) => setF({ ...f, status: st })}
+            options={(['explicit', 'possible', 'pending'] as InfoStatus[]).map((st) => ({ value: st, label: INFO_STATUS_LABEL[st] }))}
+            style={{ marginBottom: SP.md }}
+          />
+        </>
+      ) : f.status !== 'explicit' ? (
         <Chip label={INFO_STATUS_LABEL[f.status]} tone={STATUS_TONE[f.status]} style={{ marginBottom: SP.md }} />
-      )}
+      ) : null}
       <Row gap={SP.md}>
         <View style={{ flex: 1 }}>
           <Field label="面向" value={f.aspect || ''} onChangeText={(t) => setF({ ...f, aspect: t })} placeholder="例:數量、預算" editable={editable} />
@@ -225,14 +220,18 @@ function ItemSheet({
           <Field label="資訊時間" value={f.infoTime || ''} onChangeText={(t) => setF({ ...f, infoTime: t })} placeholder="例:明年 Q2" editable={editable} />
         </View>
       </Row>
-      <Txt size={T.small} weight="600" color={C.text2} style={{ marginBottom: 6 }}>
-        更新位置
-      </Txt>
-      <Row style={{ flexWrap: 'wrap', marginBottom: SP.md }}>
-        {(['company', 'factory', 'contact', 'preference'] as UpdateTarget[]).map((t) => (
-          <Chip key={t} label={TARGET_LABEL[t]} tone={f.target === t ? 'orange' : 'gray'} onPress={editable ? () => setF({ ...f, target: f.target === t ? undefined : t }) : undefined} />
-        ))}
-      </Row>
+      {editable ? (
+        <>
+          <Txt size={T.small} weight="600" color={C.text2} style={{ marginBottom: 6 }}>
+            更新位置
+          </Txt>
+          <Row style={{ flexWrap: 'wrap', marginBottom: SP.md }}>
+            {(['company', 'factory', 'contact', 'preference'] as UpdateTarget[]).map((t) => (
+              <Chip key={t} label={TARGET_LABEL[t]} tone={f.target === t ? 'orange' : 'gray'} onPress={() => setF({ ...f, target: f.target === t ? undefined : t })} />
+            ))}
+          </Row>
+        </>
+      ) : null}
       <Txt size={T.small} weight="600" color={C.text2} style={{ marginBottom: 6 }}>
         來源{item.mentionedBy ? `(提及者:${item.mentionedBy})` : ''}
       </Txt>
@@ -261,14 +260,10 @@ export function ProfileUpdatesCard({ v, editable, update, onSource }: { v: Visit
   const [draft, setDraft] = useState('');
   if (!list.length) return null;
   const set = (id: string, patch: Partial<ProfileUpdate>) => update?.((a) => ({ ...a, profileUpdates: (a.profileUpdates || []).map((u) => (u.id === id ? { ...u, ...patch } : u)) }));
-  const done = v.status === 'confirmed';
   return (
     <Card style={{ marginBottom: SP.md }} tone="accent">
-      <Txt size={T.small} weight="700" color={C.teal}>
+      <Txt size={T.small} weight="700" color={C.teal} style={{ marginBottom: SP.xs }}>
         客戶資料更新建議({list.length})
-      </Txt>
-      <Txt size={T.tiny + 1} color={C.text3} style={{ marginBottom: SP.sm }}>
-        {done ? '已採用的項目已寫入客戶檔案,並記錄來源。' : '採用的項目會在確認入庫時寫進客戶檔案。「明確表示」預設採用,「可能/待確認」預設不採用。'}
       </Txt>
       {list.map((u) => {
         const on = isAcceptedUpdate(u);
@@ -281,7 +276,7 @@ export function ProfileUpdatesCard({ v, editable, update, onSource }: { v: Visit
                 </Txt>
                 <Txt weight="600">{u.value}</Txt>
               </View>
-              <Chip label={INFO_STATUS_LABEL[u.status]} tone={STATUS_TONE[u.status]} />
+              {u.status !== 'explicit' ? <Chip label={INFO_STATUS_LABEL[u.status]} tone={STATUS_TONE[u.status]} /> : null}
             </Row>
             <Row style={{ flexWrap: 'wrap', marginTop: 6 }} gap={6}>
               {editable ? (

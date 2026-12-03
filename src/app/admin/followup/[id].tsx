@@ -70,7 +70,7 @@ export default function FollowupDesign() {
           {c.name}
         </Txt>
         <Txt size={T.small} color={C.text2} style={{ marginTop: 4 }}>
-          依 {v.code}({v.visitType})的結果帶出建議題目。勾選要問的、可直接改寫文字、調整順序與必答,也可以從題庫加題或新增自訂題目。存檔後成為這個客戶的專屬題組,不會影響共用模板。
+          依 {v.code}({v.visitType})的拜訪結果帶出建議題目
         </Txt>
       </Panel>
 

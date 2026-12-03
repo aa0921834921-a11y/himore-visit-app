@@ -60,7 +60,7 @@ export function SegmentList({ visit, highlight = [], onlyHighlighted = false }: 
   if (!segs.length) {
     return (
       <Txt color={C.text2} style={{ paddingVertical: SP.md }}>
-        沒有對應的原文。此欄位可能由業務手動編輯,或內容為「未知」。
+        沒有對應的原文
       </Txt>
     );
   }
@@ -98,7 +98,7 @@ export function SegmentList({ visit, highlight = [], onlyHighlighted = false }: 
       })}
       {!p.canPlay && visit.source !== 'text' ? (
         <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.sm }}>
-          {visit.raw.audioDeleted ? '錄音已超過保存天數並刪除。' : '錄音只有錄製的業務本人可以播放。'}
+          {visit.raw.audioDeleted ? '錄音已過保存期限' : '只有錄製的業務可以播放錄音'}
         </Txt>
       ) : null}
     </View>

@@ -2,13 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Screen } from '../../components/Screen';
-import { Button, EmptyState, Txt } from '../../components/ui';
+import { Button, EmptyState } from '../../components/ui';
 import { AddButton, CustomerCard, GlassSearch, GlassSegment, GlowChip, PageHead, UpdateLine } from '../../components/ListUI';
 import { LIST } from '../../assets';
 import { QuickAddCustomer } from '../../components/Pickers';
 import { BusinessCardFlow } from '../../components/BusinessCard';
 import { Sheet } from '../../components/Sheet';
-import { C, SP, T } from '../../theme';
+import { SP } from '../../theme';
 import { useAppState, useOnline } from '../../store/store';
 import { avoidItems, currentUser, customerVisitType, lastConfirmedVisit } from '../../store/selectors';
 import { fmtDate, fmtDateTime } from '../../lib/util';
@@ -49,7 +49,7 @@ export default function Customers() {
       />
 
       {list.length === 0 ? (
-        <EmptyState text="找不到符合的客戶,可改搜尋條件" />
+        <EmptyState text="找不到符合的客戶" />
       ) : (
         list.map(({ c, last }) => {
           const type = customerVisitType(s, c.id);
@@ -62,7 +62,7 @@ export default function Customers() {
               onPress={() => router.push(`/customer/${c.id}`)}
               right={
                 <View style={{ alignItems: 'flex-end', gap: 6, marginLeft: SP.sm }}>
-                  <GlowChip tone={type === '初次' ? 'teal' : 'orange'} label={type} icon={type === '初次' ? LIST.icUser : LIST.icPeople} />
+                  {type === '初次' ? <GlowChip tone="teal" label="初次" icon={LIST.icUser} /> : null}
                   {hasAvoid ? <GlowChip tone="red" label="避免事項" dot /> : null}
                 </View>
               }
@@ -98,9 +98,7 @@ export default function Customers() {
           </>
         }
       >
-        <Txt size={T.small} color={C.text2}>
-          拍名片會自動帶入公司與聯絡人資料;也可以只輸入公司名稱,之後再補。
-        </Txt>
+        {null}
       </Sheet>
       <BusinessCardFlow visible={card} onClose={() => setCard(false)} onDone={(c) => router.push(`/customer/${c.id}`)} />
 

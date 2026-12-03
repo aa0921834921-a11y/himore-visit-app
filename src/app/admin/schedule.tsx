@@ -517,16 +517,7 @@ export default function AdminCalendar() {
           </View>
         </GlassFrame>
       ) : null}
-      {sel ? (
-        <Detail x={sel} s={s} onEdit={() => openEdit(sel)} onDeleted={() => setSelId('')} onClose={() => setSelId('')} />
-      ) : mode !== 'month' ? (
-        <GlassFrame kind="row" padding={18}>
-          <Txt size={T.small} color={C.text2} center>
-            點選行程查看詳細資訊;{mode === 'week' ? '空白格' : '斜線空檔'}
-            按「+」可直接幫業務安排拜訪
-          </Txt>
-        </GlassFrame>
-      ) : null}
+      {sel ? <Detail x={sel} s={s} onEdit={() => openEdit(sel)} onDeleted={() => setSelId('')} onClose={() => setSelId('')} /> : null}
     </View>
   );
 

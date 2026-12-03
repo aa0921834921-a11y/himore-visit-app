@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { requestRecordingPermissionsAsync } from 'expo-audio';
 import { Header, Screen } from '../components/Screen';
@@ -78,9 +78,7 @@ export default function Onboarding() {
 
   return (
     <Screen bg="login" header={<Header title="初始設定" onBack={() => setStep(CARDS.length - 1)} />}>
-      <Txt color={C.text2} center style={{ marginTop: SP.sm, marginBottom: SP.lg }}>
-        先說明用途,再請你授權。之後都可以在手機設定中調整。
-      </Txt>
+      <View style={{ height: SP.lg }} />
 
       <GlassFrame kind="big" padding={14} style={{ marginBottom: SP.lg }}>
         <View style={styles.row}>
@@ -91,7 +89,7 @@ export default function Onboarding() {
               麥克風
             </Txt>
             <Txt size={T.small} color={C.text2} style={{ marginTop: 2 }}>
-              用於錄音與口述記錄。拒絕後仍可用文字記錄。
+              用於錄音與口述記錄
             </Txt>
             <View style={{ marginTop: SP.md }}>
               {mic === 'granted' ? (
@@ -100,7 +98,7 @@ export default function Onboarding() {
                 </Txt>
               ) : mic === 'denied' ? (
                 <Txt size={T.small} color={C.yellow}>
-                  未允許。仍可使用文字記錄;如需錄音,請到手機設定開啟麥克風權限。
+                  未允許,可到手機設定開啟
                 </Txt>
               ) : (
                 <Pressable onPress={askMic} style={styles.allow} accessibilityRole="button" accessibilityLabel="允許使用麥克風">
@@ -126,16 +124,11 @@ export default function Onboarding() {
               通知
             </Txt>
             <Txt size={T.small} color={C.text2} style={{ marginTop: 2 }}>
-              處理完成與待確認提醒。可稍後在設定調整。
+              處理完成與待確認提醒
             </Txt>
           </View>
           <Toggle value={s.settings.notifyEnabled} onChange={(v) => updateSettings({ notifyEnabled: v })} />
         </View>
-        {Platform.OS !== 'web' ? (
-          <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.sm }}>
-            POC 版以 App 內提示通知;系統推播待正式版接上伺服器後開啟。
-          </Txt>
-        ) : null}
       </GlassFrame>
 
       <BigOrangeButton title="開始使用" icon={ONB.play} onPress={finish} />

@@ -16,7 +16,6 @@ import { confirmDialog } from '../../../components/Dialog';
 import { customerById, visitById } from '../../../store/selectors';
 import { retryVisit, runPipeline } from '../../../services/processing';
 import { taskInfo, visitTasks } from '../../../services/ai/models';
-import { ai } from '../../../services/ai';
 
 // S08 處理中(T-S08-01~T-S08-14):四階段依實際狀態更新;可離開,完成後提示
 const STAGES = [
@@ -119,14 +118,9 @@ export default function Processing() {
         <GlassFrame kind="big" padding={14} style={{ marginTop: SP.lg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SP.md }}>
             <Image source={ME.ai} style={{ width: 40, height: 40 }} />
-            <View style={{ marginLeft: SP.md, flex: 1 }}>
-              <Txt size={T.h3} weight="800">
-                AI 模型分工
-              </Txt>
-              <Txt size={T.small} color={C.text2}>
-                {ai.isMock ? '示範模式:模擬各模型的工作流程' : '在自建 AI 伺服器上執行,錄音與照片不經過雲端 AI 服務'}
-              </Txt>
-            </View>
+            <Txt size={T.h3} weight="800" style={{ marginLeft: SP.md, flex: 1 }}>
+              AI 模型分工
+            </Txt>
           </View>
           {visitTasks(v).map((t, i) => {
             const info = taskInfo(t);

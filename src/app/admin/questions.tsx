@@ -76,7 +76,7 @@ export default function AdminQuestions() {
       style={wide ? { flex: 1 } : undefined}
     >
       <Txt size={T.small} weight="700" color={C.text2} style={{ marginBottom: 6 }}>
-        共用模板(可套用到任何客戶)
+        共用模板
       </Txt>
       <Row style={{ flexWrap: 'wrap', marginBottom: SP.md }}>
         {s.questionSets
@@ -86,12 +86,12 @@ export default function AdminQuestions() {
           ))}
       </Row>
       <Txt size={T.small} weight="700" color={C.text2} style={{ marginBottom: 6 }}>
-        客戶專屬(主管依前次拜訪設計)
+        客戶專屬
       </Txt>
       <Row style={{ flexWrap: 'wrap', marginBottom: SP.md }}>
         {s.questionSets.filter((x) => x.scope === 'customer').length === 0 ? (
           <Txt size={T.small} color={C.text3}>
-            尚無。到「拜訪紀錄與匯出」打開一筆拜訪,按「設計第二次訪談問題」建立。
+            尚無
           </Txt>
         ) : (
           s.questionSets
@@ -168,9 +168,6 @@ export default function AdminQuestions() {
             );
           })}
           <Button title="+加入題目" small variant="secondary" onPress={() => setAdding(true)} style={{ marginTop: SP.md }} />
-          <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.sm }}>
-            建議 8 至 10 題,必答 5 題以內;必答題應是需要客戶回覆的問題。
-          </Txt>
         </>
       ) : null}
     </Panel>
@@ -207,7 +204,7 @@ export default function AdminQuestions() {
         }
       >
         <Field label="題目" value={qText} onChangeText={setQText} placeholder="例:目前使用的射出機噸數與台數?" multiline />
-        <Field label="希望帶回的資訊" value={qHint} onChangeText={setQHint} placeholder="例:射出機廠牌/噸數/數量,以及周邊、自動化現況" hint="AI 依此判斷「已取得」或「部分取得,還缺什麼」;業務在題目下方也看得到" multiline />
+        <Field label="希望帶回的資訊" value={qHint} onChangeText={setQHint} placeholder="例:射出機廠牌/噸數/數量,以及周邊、自動化現況" multiline />
         <Field label="分類(一層)" value={qCat} onChangeText={setQCat} placeholder="例:設備現況" />
         <Row style={{ flexWrap: 'wrap' }}>
           {cats.filter((c) => c !== '全部分類').map((c) => (

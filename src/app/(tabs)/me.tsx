@@ -92,7 +92,7 @@ export default function Me() {
 
       <Sec icon={LOGIN.gear} title="設定" />
       <MeRow icon={LIST.icUser} title="個人設定" sub="變更密碼" onPress={changePassword} />
-      <MeRow icon={ME.bell} title="通知設定" sub="處理完成與待確認提醒" right={<Toggle value={s.settings.notifyEnabled} onChange={(v) => updateSettings({ notifyEnabled: v })} />} />
+      <MeRow icon={ME.bell} title="通知設定" right={<Toggle value={s.settings.notifyEnabled} onChange={(v) => updateSettings({ notifyEnabled: v })} />} />
       <MeRow
         icon={LIST.icSync}
         title="資料同步設定"
@@ -104,7 +104,7 @@ export default function Me() {
       <MeRow
         icon={pend.length ? RUI.upload : ME.cloudCheck}
         title={`離線紀錄:${pend.length} 筆待補傳`}
-        sub={online ? (pend.length ? '有網路時會自動補傳' : '全部已上傳') : '目前離線,恢復連線後自動補傳'}
+        sub={!online ? '目前離線' : pend.some((v) => v.upload === 'failed') ? '上傳失敗,請按「立即補傳」' : undefined}
         right={
           pend.length ? (
             <Button
@@ -125,18 +125,12 @@ export default function Me() {
         <MeRow
           icon={sync.error ? RUI.upload : ME.cloudCheck}
           title={sync.syncing ? '中央資料伺服器:同步中…' : sync.pending ? `中央資料伺服器:${sync.pending} 筆待同步` : '中央資料伺服器:已同步'}
-          sub={
-            sync.error
-              ? `${sync.error},稍後會自動重試`
-              : sync.lastSyncAt
-                ? `最後同步 ${new Date(sync.lastSyncAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}・換手機登入同帳號也看得到`
-                : '換手機登入同帳號也看得到'
-          }
+          sub={sync.error ? `${sync.error},稍後會自動重試` : sync.lastSyncAt ? `最後同步 ${new Date(sync.lastSyncAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}` : undefined}
           right={<Button title="立即同步" small full={false} variant="secondary" disabled={!online || sync.syncing} onPress={() => syncNow()} />}
         />
       ) : null}
-      <MeRow icon={ME.folder} title={`儲存空間:已使用 ${fmtBytes(usage)}`} sub={`錄音保存 ${s.settings.retentionDays} 天後自動刪除`} />
-      <MeRow icon={ME.ai} title="AI 伺服器" sub={ai.isMock ? '目前使用模擬 AI(示範用)' : ai.name} onPress={() => setAiOpen(true)} />
+      <MeRow icon={ME.folder} title={`儲存空間:已使用 ${fmtBytes(usage)}`} />
+      <MeRow icon={ME.ai} title="AI 伺服器" sub={ai.isMock ? '模擬 AI(示範用)' : ai.name} onPress={() => setAiOpen(true)} />
       <Sheet visible={aiOpen} onClose={() => setAiOpen(false)} title="AI 伺服器設定">
         <AiServerForm onSaved={() => setAiOpen(false)} />
       </Sheet>
@@ -145,12 +139,7 @@ export default function Me() {
       <MeRow
         icon={ME.megaphone}
         title="關於哈鏌 App"
-        onPress={() =>
-          alertDialog(
-            '哈鏌智慧業務情報管理平台 POC',
-            `版本 ${Constants.expoConfig?.version || '0.1.0'}\nAI 服務:${ai.name}\n資料存放:僅這支手機(POC 無伺服器)\n標誌為暫用版本,正式版將換成官方檔案。`,
-          )
-        }
+        onPress={() => alertDialog('哈鏌智慧業務情報管理平台 POC', `版本 ${Constants.expoConfig?.version || '0.1.0'}\nAI 服務:${ai.name}\n資料存放:${sync.active ? '中央資料伺服器' : '這支手機'}`)}
       />
       <Button title="登出" variant="danger" onPress={doLogout} style={{ marginTop: SP.lg }} />
       <View style={{ alignItems: 'center', marginTop: SP.xl }}>

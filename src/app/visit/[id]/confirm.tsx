@@ -175,12 +175,6 @@ export default function Confirm() {
         ) : undefined
       }
     >
-      {a.mock ? (
-        <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.md }}>
-          目前為模擬 AI 的示範整理結果;正式版接上 AI 服務後會依實際內容整理。
-        </Txt>
-      ) : null}
-
       {/* 頂部:客戶(AI 建議可改)、時間、來源 */}
       <Card style={{ marginTop: SP.md }}>
         <Pressable
@@ -292,14 +286,6 @@ export default function Confirm() {
           </Row>
           {editable && a.answers.some((x) => x.status === "uncovered") ? (
             <View style={{ marginTop: SP.md }}>
-              <Txt
-                size={T.tiny + 1}
-                color={C.text3}
-                style={{ marginBottom: SP.xs }}
-              >
-                紅色題目是內容中沒有提到的。可補錄口述、打字或上傳照片/檔案,AI
-                會重新比對。
-              </Txt>
               <Button
                 title={`補充資料(${a.answers.filter((x) => x.status === "uncovered").length} 題未蒐集)`}
                 variant="secondary"
@@ -341,11 +327,6 @@ export default function Confirm() {
               <AttachmentList items={v.raw.attachments} visit={v} />
             </View>
           ) : null}
-          {!v.raw.supplements?.length && !v.raw.attachments?.length ? (
-            <Txt size={T.small} color={C.text3} style={{ marginTop: 4 }}>
-              沒有補充內容。可後補口述、文字、照片或檔案,再重新整理。
-            </Txt>
-          ) : null}
         </Card>
       ) : null}
 
@@ -378,7 +359,7 @@ export default function Confirm() {
                 color={C.text2}
                 style={{ marginBottom: SP.sm }}
               >
-                金額、數量、日期、型號與承諾:確認前請點開原文核對
+                請逐一點開核對原文
               </Txt>
               <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
                 {a.facts.map((f) => (
@@ -482,14 +463,11 @@ export default function Confirm() {
           <Txt size={T.small} weight="700" color={C.text2} style={{ marginTop: SP.md, marginBottom: 4 }}>
             待辦事項
           </Txt>
-          <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.sm }}>
-            勾選要保留的項目,入庫後成為待辦。沒有明確日期就留空,不猜。
-          </Txt>
           {a.todos.length === 0 ? (
             <Notice
               tone="gray"
               icon="check"
-              text="AI 沒有找到待辦事項,可自行新增。"
+              text="AI 沒有找到待辦事項"
             />
           ) : null}
           {a.todos.map((t) => (
@@ -633,13 +611,6 @@ export default function Confirm() {
                   ) : null}
                 </Card>
               ))}
-              <Txt
-                size={T.tiny + 1}
-                color={C.text3}
-                style={{ marginTop: SP.sm }}
-              >
-                接受的項目會在入庫時寫入客戶檔案;可全部略過。
-              </Txt>
             </>
           )}
         </>
@@ -647,9 +618,6 @@ export default function Confirm() {
 
       {tab === "transcript" ? (
         <>
-          <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.sm }}>
-            完整逐字稿(含補充口述與附件抽出的文字)。
-          </Txt>
           <SegmentList visit={v} />
         </>
       ) : null}
@@ -878,11 +846,6 @@ function AnswerRow({
         />
       </Row>
       <Txt weight="600">{q?.text}</Txt>
-      {q?.hint ? (
-        <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: 2 }}>
-          希望帶回:{q.hint}
-        </Txt>
-      ) : null}
       {item.answer ? (
         <Txt size={T.small} color={C.text2} style={{ marginTop: 4 }}>
           {item.answer}
@@ -890,12 +853,12 @@ function AnswerRow({
       ) : null}
       {item.status === "partial" && item.missing ? (
         <Txt size={T.small} color={C.yellow} style={{ marginTop: 4 }}>
-          尚缺:{item.missing}(下次拜訪會自動提示補問)
+          尚缺:{item.missing}
         </Txt>
       ) : null}
       {item.answer ? null : red ? (
         <Txt size={T.small} color={C.text3} style={{ marginTop: 4 }}>
-          點此補一段口述或文字,或標「客戶未提供/不適用」並選原因
+          點此補充,或標記「客戶未提供/不適用」
         </Txt>
       ) : null}
     </Pressable>

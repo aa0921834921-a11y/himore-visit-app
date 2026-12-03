@@ -26,12 +26,11 @@ const AUDIT_LABEL: Record<AuditType, string> = {
   correct: '更正',
 };
 
-// 系統設定:錄音保存天數、錄音同意文字版本、專有名詞詞庫、AI 服務條款、試用帳號上限;稽核紀錄
+// 系統設定:錄音同意文字版本、客戶選項、專有名詞詞庫、AI 服務、試用帳號上限、示範資料;稽核紀錄
 export default function AdminSettings() {
   const s = useAppState();
   const wide = useWide();
   const st = s.settings;
-  const [days, setDays] = useState(String(st.retentionDays));
   const [cap, setCap] = useState(String(st.trialAccountCap));
   const [consent, setConsent] = useState(st.consentText);
   const [term, setTerm] = useState('');
@@ -54,33 +53,12 @@ export default function AdminSettings() {
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: SP.lg }}>
         {col(
           <>
-            <Panel title="錄音">
-              <Field label="錄音保存天數" value={days} onChangeText={setDays} keyboardType="number-pad" hint="已入庫的錄音超過天數後自動刪除(由哈鏌決定)" />
-              <Button
-                title="儲存天數"
-                small
-                variant="secondary"
-                disabled={!Number(days) || Number(days) === st.retentionDays}
-                onPress={() => {
-                  updateSettings({ retentionDays: Math.max(1, Math.round(Number(days))) });
-                  showToast('已更新保存天數', 'success');
-                }}
-              />
-              <View style={{ height: SP.lg }} />
-              <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
-                <Txt size={T.small} color={C.text2} weight="600">
-                  錄音同意聲明
-                </Txt>
-                <Chip label={`目前版本 ${st.consentVersion}`} tone="gray" />
-              </Row>
-              <Field value={consent} onChangeText={setConsent} multiline hint="修改後版本號自動加一;同意紀錄會保存當時的版本與文字。內容需先經哈鏌法務確認。" />
+            <Panel title="錄音同意聲明" right={<Chip label={`目前版本 ${st.consentVersion}`} tone="gray" />}>
+              <Field value={consent} onChangeText={setConsent} multiline />
               <Button title="儲存並更新版本" small variant="secondary" disabled={!consent.trim() || consent.trim() === st.consentText} onPress={saveConsent} />
             </Panel>
             <CustomerOptionsPanel />
             <Panel title="專有名詞詞庫">
-              <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.sm }}>
-                供 AI 轉文字與整理時參考(例:GT、AT、ST 系列名稱)
-              </Txt>
               <Row style={{ flexWrap: 'wrap', marginBottom: SP.md }}>
                 {st.glossary.map((g) => (
                   <Chip key={g} label={`${g} ✕`} tone="teal" onPress={() => updateSettings({ glossary: st.glossary.filter((x) => x !== g) })} />
@@ -107,11 +85,8 @@ export default function AdminSettings() {
         {col(
           <>
             <Panel title="AI 服務與帳號">
-              <Txt size={T.small} color={C.text2}>
+              <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.md }}>
                 目前使用:{ai.name}
-              </Txt>
-              <Txt size={T.tiny + 1} color={C.text3} style={{ marginBottom: SP.md }}>
-                POC 可接本機 AI 伺服器(免費開源模型,資料不出這台電腦);正式導入時改接哈鏌選定的 AI 服務。
               </Txt>
               <AiServerForm />
               <View style={{ height: SP.lg }} />
@@ -130,28 +105,10 @@ export default function AdminSettings() {
             </Panel>
             <Panel title="示範與測試">
               <Row style={{ justifyContent: 'space-between', marginBottom: SP.md }}>
-                <View style={{ flex: 1 }}>
-                  <Txt>示範模式</Txt>
-                  <Txt size={T.small} color={C.text3}>
-                    登入頁顯示示範帳號、文字輸入顯示「填入示範內容」
-                  </Txt>
-                </View>
+                <Txt style={{ flex: 1 }}>示範模式</Txt>
                 <Toggle value={st.demoMode} onChange={(v) => updateSettings({ demoMode: v })} />
               </Row>
-              <Row style={{ justifyContent: 'space-between', marginBottom: SP.md }}>
-                <View style={{ flex: 1 }}>
-                  <Txt>模擬下一筆處理失敗</Txt>
-                  <Txt size={T.small} color={C.text3}>
-                    用來測試「處理失敗,請重試」的流程
-                  </Txt>
-                </View>
-                <Toggle value={st.simulateFailureNext} onChange={(v) => updateSettings({ simulateFailureNext: v })} />
-              </Row>
               <View style={{ marginBottom: SP.md }}>
-                <Txt>專題 Demo 資料</Txt>
-                <Txt size={T.small} color={C.text3} style={{ marginBottom: SP.sm }}>
-                  加入 8 家示範客戶、過去兩週已入庫的拜訪紀錄、這週的行程與待辦,讓行事曆、拜訪紀錄與 AI 助理有內容可展示。原有資料會保留;再按一次會把示範資料的日期更新成今天。
-                </Txt>
                 <Button
                   title="載入專題 Demo 資料"
                   small
@@ -159,7 +116,7 @@ export default function AdminSettings() {
                   onPress={async () => {
                     const ok = await confirmDialog({
                       title: '載入專題 Demo 資料?',
-                      message: '主角:業務王大明(wang)、林志偉(lin),主管陳美玲(admin)。\n日期以今天往前、往後推算;有中央資料伺服器時會同步到所有裝置。',
+                      message: '加入 8 家示範客戶、近兩週的拜訪紀錄與這週行程;原有資料會保留。',
                       ok: '載入',
                     });
                     if (!ok) return;

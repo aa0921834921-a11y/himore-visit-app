@@ -381,7 +381,7 @@ export default function AdminCustomers() {
         ]}
       />
       <Txt size={T.small} color={C.text2} style={{ marginTop: SP.sm }}>
-        共 {list.length} 筆。選項清單(客戶類型、所屬產業、射出產品等)在「系統設定 → 客戶資料選項」維護。
+        共 {list.length} 筆
       </Txt>
       <Pager page={page} pages={pages} onChange={setPage} />
 
@@ -402,7 +402,7 @@ export default function AdminCustomers() {
         </Row>
         {!editing ? (
           <Txt size={T.small} color={C.text3}>
-            先儲存公司資料,再新增聯絡人。
+            儲存後可新增聯絡人
           </Txt>
         ) : editing.contacts.length === 0 ? (
           <Txt size={T.small} color={C.text3}>
@@ -417,7 +417,7 @@ export default function AdminCustomers() {
               地址:{addressOf(editing) || '—'}
             </Txt>
             <Button
-              title="查看客戶檔案(五大頁籤)"
+              title="查看客戶檔案"
               variant="ghost"
               small
               onPress={() => {

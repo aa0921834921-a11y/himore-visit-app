@@ -99,18 +99,6 @@ export default function ImportRecording() {
         />
       }
     >
-      <Card tone="accent" style={{ marginTop: SP.lg }}>
-        <Txt weight="700" style={{ marginBottom: SP.xs }}>
-          用手機內建錄音 App 錄,再匯入
-        </Txt>
-        <Txt size={T.small} color={C.text2}>
-          iPhone:「語音備忘錄」錄完後,點該筆錄音的「…」→「儲存到檔案」,再回來這裡選擇。
-          {"\n"}
-          Android:用「錄音機」錄完,直接在這裡選擇錄音檔。{"\n"}
-          內建錄音 App 螢幕關閉也能長時間錄音,適合一兩個小時的拜訪。
-        </Txt>
-      </Card>
-
       <View style={{ height: SP.lg }} />
       {file ? (
         <Card>
@@ -122,9 +110,7 @@ export default function ImportRecording() {
               </Txt>
               <Txt size={T.small} color={C.text2}>
                 {[
-                  file.durationMs
-                    ? `長度 ${fmtClock(file.durationMs)}`
-                    : "長度讀取不到(不影響轉寫)",
+                  file.durationMs ? `長度 ${fmtClock(file.durationMs)}` : "",
                   file.size ? fmtBytes(file.size) : "",
                 ]
                   .filter(Boolean)
@@ -161,7 +147,6 @@ export default function ImportRecording() {
           checked={consent}
           onPress={() => setConsent(!consent)}
           label="錄音前已取得客戶同意"
-          sub={`依錄音同意聲明(${s.settings.consentVersion})取得同意;系統會記錄確認時間與操作人`}
         />
       </Card>
     </Screen>

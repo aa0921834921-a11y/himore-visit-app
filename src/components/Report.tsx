@@ -53,14 +53,8 @@ export function CoverageList({ r, v }: { r: VisitReport; v?: Visit }) {
 
 export function OutOfScope({ r, compact }: { r: VisitReport; compact?: boolean }) {
   const o = r.outOfScope;
-  const total = o.todos.length + o.reminders.length + o.avoid.length + o.opportunities.length + o.others.length;
   return (
     <View>
-      {!compact ? (
-        <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.sm }}>
-          AI 從內容中找出題庫以外談到的事項,分類彙整({total} 項)
-        </Txt>
-      ) : null}
       {CAT.map((c) => {
         const items: string[] = c.key === 'todos' ? o.todos.map((t) => `${t.content}${t.due ? `(${fmtShortDate(t.due)})` : ''}`) : (o[c.key] as string[]);
         if (compact && !items.length) return null;

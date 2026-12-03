@@ -66,7 +66,7 @@ export default function CustomerDetail() {
               {[c.code, c.category, `負責業務:${userById(s, c.ownerId)?.name || '未指派'}`].filter(Boolean).join('|')}
             </Txt>
           </View>
-          <GlowChip tone={type === '初次' ? 'teal' : 'orange'} label={type} icon={type === '初次' ? LIST.icUser : LIST.icPeople} />
+          {type === '初次' ? <GlowChip tone="teal" label="初次" icon={LIST.icUser} /> : null}
         </Row>
       </View>
 
@@ -102,9 +102,6 @@ export default function CustomerDetail() {
             <EmptyState text="尚無聯絡人" />
           )}
           {canEdit ? <Button title="+新增聯絡人" variant="secondary" small onPress={() => setContactEdit('new')} /> : null}
-          <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.sm }}>
-            同一客戶可新增多位聯絡人;拜訪中提到的新聯絡人,業務確認後會自動加入。
-          </Txt>
         </>
       ) : null}
 
@@ -130,19 +127,18 @@ function Overview({ c, goto }: { c: Customer; goto: (t: Tab) => void }) {
   const me = currentUser(s);
   const [plan, setPlan] = useState(false);
   const need = categoriesOf(lastEffective).c2?.[0];
-  const soon = ymd(addDays(new Date(), 3));
 
   const summary = [
     { k: '產品/市場', v: [...(c.products || []), ...(c.markets || [])].join('、') || industriesOf(c).join('、') },
     { k: '工廠概況', v: [machinesText(c), c.automation?.level].filter(Boolean).join(';') },
     { k: '目前需求', v: need ? `${need.text}${need.status !== 'explicit' ? '(可能)' : ''}` : '' },
+  ].filter((x) => x.v);
+  // 本次拜訪提醒:只放待補問與避免事項(到期待辦在下方「待辦事項」)
+  const reminders: { tag: string; tone: 'red' | 'orange'; text: string }[] = [
+    ...follow.slice(0, 2).map((f) => ({ tag: `待補問 ${f.question?.code || ''}`.trim(), tone: 'orange' as const, text: f.status === 'partial' ? `請補問:${f.missing || f.question?.text}` : `上次未問到:${f.question?.text}` })),
+    ...avoid.slice(0, 2).map((p) => ({ tag: '避免', tone: 'red' as const, text: p.content })),
   ];
-  const reminders: { tag: string; tone: 'red' | 'yellow' | 'orange'; text: string }[] = [];
-  const due = todos.filter((t) => t.due && t.due <= soon).sort((a, b) => (a.due || '').localeCompare(b.due || ''))[0];
-  if (due) reminders.push({ tag: '到期待辦', tone: 'red', text: `${due.content}・${userById(s, due.ownerId)?.name || ''}・${fmtShortDate(due.due!)}` });
-  const promise = categoriesOf(last).c7?.[0];
-  if (promise) reminders.push({ tag: '上次承諾', tone: 'yellow', text: promise.text });
-  if (follow[0]) reminders.push({ tag: `待補問 ${follow[0].question?.code}`, tone: 'orange', text: follow[0].status === 'partial' ? `請補問:${follow[0].missing || follow[0].question?.text}` : `上次未問到:${follow[0].question?.text}` });
+  const likes = prefs.filter((p) => p.type !== 'avoid');
   const changes: string[] = [];
   if (last) changes.push(`最近拜訪:${fmtShortDate(last.visitAt)} ${purposeOf(last, s) || (visitKindOf(last) === 'general' ? '一般拜訪' : '')}`);
   const possible = visits.flatMap((v) => Object.values(categoriesOf(v)).flat()).find((x) => x && x.status === 'possible');
@@ -152,30 +148,28 @@ function Overview({ c, goto }: { c: Customer; goto: (t: Tab) => void }) {
 
   return (
     <>
-      <Block title="客戶重點摘要" icon="◎" link="查看公司資料" onLink={() => goto('company')}>
-        {summary.map((x) => (
-          <Txt key={x.k} size={T.small} style={{ marginTop: 2 }}>
-            ・{x.k}:{x.v || <Txt size={T.small} color={C.text3}>待補充</Txt>}
-          </Txt>
-        ))}
-      </Block>
+      {summary.length ? (
+        <Block title="客戶重點摘要" icon="◎" link="查看公司資料" onLink={() => goto('company')}>
+          {summary.map((x) => (
+            <Txt key={x.k} size={T.small} style={{ marginTop: 2 }}>
+              ・{x.k}:{x.v}
+            </Txt>
+          ))}
+        </Block>
+      ) : null}
 
-      <Block title="本次拜訪提醒" tone="orange">
-        {reminders.length ? (
-          reminders.slice(0, 3).map((r, i) => (
+      {reminders.length ? (
+        <Block title="本次拜訪提醒" tone="orange">
+          {reminders.map((r, i) => (
             <Row key={i} style={{ marginTop: 4, alignItems: 'flex-start' }} gap={8}>
               <Chip label={r.tag} tone={r.tone} />
               <Txt size={T.small} style={{ flex: 1 }}>
                 {r.text}
               </Txt>
             </Row>
-          ))
-        ) : (
-          <Txt size={T.small} color={C.text3}>
-            沒有需要提醒的事項
-          </Txt>
-        )}
-      </Block>
+          ))}
+        </Block>
+      ) : null}
 
       <Row gap={SP.sm} style={{ alignItems: 'stretch', flexWrap: 'wrap' }}>
         <View style={{ flex: 1, minWidth: 260 }}>
@@ -183,7 +177,7 @@ function Overview({ c, goto }: { c: Customer; goto: (t: Tab) => void }) {
             {c.contacts.length ? (
               c.contacts.slice(0, 3).map((ct) => (
                 <Txt key={ct.id} size={T.small} style={{ marginTop: 2 }}>
-                  ・{ct.name}|{ct.decisionRole || ct.title || '—'}
+                  ・{[ct.name, ct.decisionRole || ct.title].filter(Boolean).join('|')}
                   {ct.phone ? `  ☎ ${ct.phone}` : ''}
                 </Txt>
               ))
@@ -211,20 +205,15 @@ function Overview({ c, goto }: { c: Customer; goto: (t: Tab) => void }) {
         </View>
       </Row>
 
-      <Block title="偏好與注意事項" tone={avoid.length ? 'red' : undefined} link="查看完整內容" onLink={() => goto('prefs')}>
-        {prefs.length ? (
-          [...avoid, ...prefs.filter((p) => p.type !== 'avoid')].slice(0, 3).map((p) => (
-            <Txt key={p.id} size={T.small} color={p.type === 'avoid' ? '#FF8A86' : C.text} style={{ marginTop: 2 }}>
-              ・{p.type === 'avoid' ? '避免:' : ''}
-              {p.content}
+      {likes.length ? (
+        <Block title="客戶偏好" link="查看完整內容" onLink={() => goto('prefs')}>
+          {likes.slice(0, 3).map((p) => (
+            <Txt key={p.id} size={T.small} style={{ marginTop: 2 }}>
+              ・{p.content}
             </Txt>
-          ))
-        ) : (
-          <Txt size={T.small} color={C.text3}>
-            尚無
-          </Txt>
-        )}
-      </Block>
+          ))}
+        </Block>
+      ) : null}
 
       {todos.length ? (
         <GlassFrame kind="big" padding={14} style={{ marginBottom: SP.md + 4 }}>
@@ -249,9 +238,6 @@ function Overview({ c, goto }: { c: Customer; goto: (t: Tab) => void }) {
         ) : null}
       </Row>
       {plan && me ? <ScheduleSheet visible onClose={() => setPlan(false)} date={ymd(addDays(new Date(), 1))} salesId={me.id} customerId={c.id} /> : null}
-      <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.sm }}>
-        以上內容來自已確認入庫的拜訪;標示「可能」的內容尚未確認。
-      </Txt>
     </>
   );
 }
@@ -374,9 +360,6 @@ function Company({ c, canEdit, onEdit }: { c: Customer; canEdit: boolean; onEdit
         ) : null}
       </Sec>
       {canEdit ? <Button title="編輯公司資料" variant="secondary" icon="edit" onPress={onEdit} /> : null}
-      <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.sm }}>
-        拜訪中 AI 抓到的新資料,經業務在確認頁採用後才會寫入,並標示來源。
-      </Txt>
     </>
   );
 }
@@ -404,7 +387,7 @@ function Visits({ c }: { c: Customer }) {
   const s = useAppState();
   const visits = confirmedVisitsOf(s, c.id);
   const eff = visits.filter((v) => visitKindOf(v) === 'effective').length;
-  if (!visits.length) return <EmptyState text="尚無已入庫的拜訪紀錄。未確認的內容不會出現在這裡。" />;
+  if (!visits.length) return <EmptyState text="尚無已入庫的拜訪紀錄" />;
   return (
     <>
       <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.sm }}>
@@ -449,7 +432,7 @@ function Prefs({ c, canDelete }: { c: Customer; canDelete: boolean }) {
           <Row style={{ justifyContent: 'space-between' }}>
             <Row gap={6}>
               <GlowChip tone={p.type === 'avoid' ? 'red' : 'teal'} label={p.type === 'avoid' ? '避免事項' : '偏好'} dot={p.type === 'avoid'} />
-              <Chip label={p.sensitivity === 'restricted' ? '限定' : '一般'} tone="gray" />
+              {p.sensitivity === 'restricted' ? <Chip label="限定" tone="gray" /> : null}
             </Row>
             {canDelete ? (
               <IconButton
@@ -467,8 +450,7 @@ function Prefs({ c, canDelete }: { c: Customer; canDelete: boolean }) {
             {p.content}
           </Txt>
           <Txt size={T.tiny + 1} color={C.text3}>
-            對象:{p.target === 'contact' ? '聯絡人' : '客戶'}({p.targetName})・{fmtDate(p.createdAt)}
-            {p.sourceVisitId ? '・來源:拜訪紀錄' : ''}
+            {[p.target === 'contact' ? `聯絡人 ${p.targetName}` : '', fmtDate(p.createdAt)].filter(Boolean).join('・')}
           </Txt>
         </GlassFrame>
       ))}

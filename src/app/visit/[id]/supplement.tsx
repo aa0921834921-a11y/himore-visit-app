@@ -10,7 +10,6 @@ import {
   Chip,
   Field,
   IconButton,
-  Notice,
   Row,
   SectionTitle,
   Txt,
@@ -228,9 +227,6 @@ export default function SupplementScreen() {
             </View>
           </View>
         </View>
-        <Txt size={T.small} color={C.text2} style={{ marginTop: SP.md, lineHeight: 20 }}>
-          可再補充口述、文字、照片或檔案(例:名片、現場設備照片、客戶提供的規格書),會與主要內容一起交給 AI 整理。沒有要補充就直接送出。
-        </Txt>
       </GlassFrame>
 
       <View style={styles.actions}>
@@ -287,7 +283,7 @@ export default function SupplementScreen() {
                 </Txt>
               ) : (
                 <Txt size={T.small} color={C.text3} style={{ marginTop: 4 }}>
-                  (錄音,送出後轉成文字)
+                  (錄音)
                 </Txt>
               )}
             </Card>
@@ -306,19 +302,9 @@ export default function SupplementScreen() {
               })
             }
           />
-          <Txt size={T.tiny + 1} color={C.text3}>
-            模擬 AI 不會讀取照片與檔案內容;接上正式 AI
-            服務後,可辨識名片、文件與照片中的文字。
-          </Txt>
         </>
       ) : null}
 
-      {rerun ? (
-        <Notice
-          tone="yellow"
-          text="這筆紀錄已整理過。補充後按「重新整理」,AI 會產生新的整理結果。"
-        />
-      ) : null}
 
       <Sheet
         visible={!!mode}

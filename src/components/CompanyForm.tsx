@@ -16,7 +16,6 @@ import type { AutomationLevel, Customer, Machine, OptionKey } from '../types';
  */
 export function ChipSelect({
   label,
-  hint,
   options,
   value,
   onChange,
@@ -59,12 +58,6 @@ export function ChipSelect({
         <Icon name="back" size={14} color={C.text3} style={{ marginLeft: 6, transform: [{ rotate: '180deg' }] }} />
       </Pressable>
       <Sheet visible={open} onClose={close} title={label} footer={single ? undefined : <Button title={value.length ? `完成(已選 ${value.length} 項)` : '完成'} onPress={close} />}>
-        {hint || !single ? (
-          <Txt size={T.tiny + 1} color={C.text3} style={{ marginBottom: SP.sm }}>
-            {single ? '單選' : '可複選'}
-            {allowCustom ? ',清單沒有的可在搜尋框輸入後新增' : ''}
-          </Txt>
-        ) : null}
         {all.length > 8 || allowCustom ? <SearchField value={q} onChangeText={setQ} placeholder={allowCustom ? '搜尋或輸入新的名稱' : '搜尋'} style={{ marginBottom: SP.md }} /> : null}
         {canAdd ? (
           <Pressable
@@ -300,7 +293,7 @@ function Inner({
           <Field label="公司負責人" value={f.principal} onChangeText={set('principal')} />
         </View>
         <View style={{ flex: 1 }}>
-          <Field label="公司電話" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="02-27883232#1516" hint="格式:區碼-號碼#分機(輸入「轉」「分機」會自動轉換)" error={phoneBad ? '電話格式不正確' : undefined} />
+          <Field label="公司電話" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="02-27883232#1516" error={phoneBad ? '電話格式不正確' : undefined} />
         </View>
       </Row>
       <Txt size={T.small} weight="600" color={C.text2} style={{ marginBottom: 6 }}>
@@ -322,7 +315,7 @@ function Inner({
         <View style={styles.groupInner}>
           <ChipSelect label="客戶狀態" options={optionsOf(s, 'categories')} value={f.category} onChange={set('category')} single />
           <ChipSelect label="客戶類型" options={opt('customerTypes')} value={f.customerTypes} onChange={set('customerTypes')} />
-          <ChipSelect label="所屬產業" hint="可複選" options={optionsOf(s, 'industries')} value={f.industries} onChange={set('industries')} allowCustom />
+          <ChipSelect label="所屬產業" options={optionsOf(s, 'industries')} value={f.industries} onChange={set('industries')} allowCustom />
           <ChipSelect label={OPTION_META.identities.label} options={opt('identities')} value={f.identities} onChange={set('identities')} />
           <ChipSelect label="員工規模" options={opt('employeeScales')} value={f.employeeScale} onChange={set('employeeScale')} single />
           {canEditOwner ? (
@@ -345,14 +338,10 @@ function Inner({
           set('products')(t.split(/[、,,;;\n]/).map((x) => x.trim()).filter(Boolean));
         }}
         placeholder="例:家電外殼、汽車車燈、醫療針筒"
-        hint="多個產品用頓號「、」分隔"
       />
       <Field label="評估系列" value={f.evaluatingSeries} onChangeText={set('evaluatingSeries')} placeholder="例:GT 系列" />
 
       <Section no="03" title="工廠資訊" />
-      <Txt size={T.tiny + 1} color={C.text3} style={{ marginBottom: SP.sm }}>
-        每筆依廠牌、噸數與數量記錄,可新增多筆
-      </Txt>
       {f.machines.map((m, i) => (
         <View key={m.id} style={styles.machine}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -414,7 +403,7 @@ function Inner({
       <View style={styles.group}>
         <View style={styles.groupInner}>
           <ChipSelect label="自動化程度" options={[...AUTOMATION_LEVELS]} value={f.level} onChange={set('level')} single />
-          <ChipSelect label="已自動化製程" hint="可複選" options={opt('automationProcesses')} value={f.processes} onChange={set('processes')} />
+          <ChipSelect label="已自動化製程" options={opt('automationProcesses')} value={f.processes} onChange={set('processes')} />
         </View>
       </View>
       <Field label="其他製程" value={f.processOther} onChangeText={set('processOther')} placeholder="請輸入" />

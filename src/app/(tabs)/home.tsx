@@ -9,7 +9,7 @@ import { NetworkBanner } from '../../components/Banners';
 import { BRAND, HOME, HOME_UI } from '../../assets';
 import { Capsule3, GlassFrame } from '../../components/GlassFrame';
 import { C, R, SP, T } from '../../theme';
-import { useAppState, useOnline } from '../../store/store';
+import { useAppState } from '../../store/store';
 import {
   currentUser,
   customerById,
@@ -22,12 +22,19 @@ import {
   visitById,
 } from '../../store/selectors';
 import { toggleTodo } from '../../store/actions';
-import { fmtDate, fmtShortDate, weekday, ymd } from '../../lib/util';
+import { fmtDate, fmtShortDate, parseYmd, weekday, ymd } from '../../lib/util';
 
 // S02 首頁(文案 T-S02-01~T-S02-11)
+/** 近日到期的標示:已逾期/今天/明天/後天 */
+function dueLabel(due: string, today: string): string {
+  if (due < today) return '已逾期 ';
+  if (due === today) return '今天 ';
+  const days = Math.round((parseYmd(due).getTime() - parseYmd(today).getTime()) / 86400000);
+  return days === 1 ? '明天 ' : days === 2 ? '後天 ' : '';
+}
+
 export default function Home() {
   const s = useAppState();
-  const online = useOnline();
   const me = currentUser(s);
   if (!me) return null;
   const schedules = todaySchedules(s, me.id);
@@ -39,9 +46,8 @@ export default function Home() {
   const greet = hour < 11 ? '早安' : hour < 18 ? '午安' : '晚安';
   const today = ymd();
 
+  // 離線、上傳中由上方橫幅提示;這裡只在有待確認或上傳失敗時才出現提醒
   const failedUp = uploads.some((v) => v.upload === 'failed');
-  const cloud = !online || failedUp ? HOME.icCloudWarn : uploads.length ? HOME.icCloudUp : HOME.icCloudDone;
-  const upText = !online ? (uploads.length ? `${uploads.length} 筆等待網路` : '目前離線') : failedUp ? '有上傳失敗,點此查看' : uploads.length ? `${uploads.length} 筆上傳中` : '全部已完成';
 
   return (
     <Screen bg="home" bottomInset={false} overlay={(b) => <AssistantFab bottom={b} />}>
@@ -79,7 +85,7 @@ export default function Home() {
         </Row>
         {schedules.length === 0 ? (
           <Txt color={C.text2} style={{ paddingVertical: SP.md }}>
-            今天沒有安排拜訪。可到「我的行程」安排,臨時拜訪按下方新增。
+            今天沒有安排拜訪
           </Txt>
         ) : (
           schedules.map((x, i) => {
@@ -100,9 +106,11 @@ export default function Home() {
                   <Txt weight="600" numberOfLines={1}>
                     {c?.name || '未知客戶'}
                   </Txt>
-                  <Txt size={T.small} color={C.text2} numberOfLines={1}>
-                    題組:{set?.name || '未指定'}
-                  </Txt>
+                  {set ? (
+                    <Txt size={T.small} color={C.text2} numberOfLines={1}>
+                      題組:{set.name}
+                    </Txt>
+                  ) : null}
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>
                   <Chip label={x.visitType} tone={x.visitType === '初次' ? 'teal' : 'orange'} style={{ alignSelf: 'flex-end' }} />
@@ -119,33 +127,29 @@ export default function Home() {
         <OrangeButton title="新增臨時拜訪" onPress={() => router.navigate({ pathname: '/record', params: { adhoc: '1', t: String(Date.now()) } })} />
       </GlassFrame>
 
-      {/* 待確認/上傳狀態 */}
-      <Row style={{ marginTop: SP.md, alignItems: 'stretch' }} gap={SP.md}>
-        <GlassFrame kind="mini" padding={9} style={styles.mini} onPress={() => router.navigate('/pending')}>
-          <Image source={HOME.icPending} style={styles.miniIcon} />
-          <View style={{ flex: 1 }}>
-            <Txt size={14} weight="800" numberOfLines={1}>
-              待確認 {pending.length} 筆
-            </Txt>
-            <Txt size={T.tiny} color={C.text2} numberOfLines={1}>
-              {proc.length ? `另有 ${proc.length} 筆處理中` : '確認後才會入庫'}
-            </Txt>
-          </View>
-          <Image source={HOME_UI.chevron} style={styles.chev} />
-        </GlassFrame>
-        <GlassFrame kind="mini" padding={9} style={styles.mini} onPress={() => router.navigate('/me')}>
-          <Image source={cloud} style={styles.miniIcon} />
-          <View style={{ flex: 1 }}>
-            <Txt size={14} weight="800" numberOfLines={1}>
-              上傳狀態
-            </Txt>
-            <Txt size={T.tiny} color={!online || failedUp ? C.orange : C.text2} numberOfLines={1}>
-              {upText}
-            </Txt>
-          </View>
-          <Image source={HOME_UI.chevron} style={styles.chev} />
-        </GlassFrame>
-      </Row>
+      {/* 提醒:有待確認或上傳失敗時才出現 */}
+      {pending.length || failedUp ? (
+        <Row style={{ marginTop: SP.md, alignItems: 'stretch' }} gap={SP.md}>
+          {pending.length ? (
+            <GlassFrame kind="mini" padding={9} style={styles.mini} onPress={() => router.navigate('/pending')}>
+              <Image source={HOME.icPending} style={styles.miniIcon} />
+              <Txt size={14} weight="800" numberOfLines={1} style={{ flex: 1 }}>
+                待確認 {pending.length} 筆
+              </Txt>
+              <Image source={HOME_UI.chevron} style={styles.chev} />
+            </GlassFrame>
+          ) : null}
+          {failedUp ? (
+            <GlassFrame kind="mini" padding={9} style={styles.mini} onPress={() => router.navigate('/me')}>
+              <Image source={HOME.icCloudWarn} style={styles.miniIcon} />
+              <Txt size={14} weight="800" color={C.orange} numberOfLines={1} style={{ flex: 1 }}>
+                上傳失敗,點此查看
+              </Txt>
+              <Image source={HOME_UI.chevron} style={styles.chev} />
+            </GlassFrame>
+          ) : null}
+        </Row>
+      ) : null}
 
       {proc.length ? (
         <>
@@ -166,9 +170,9 @@ export default function Home() {
         </>
       ) : null}
 
-      <OrangeTitle title={`今日待辦(${todos.filter((t) => !t.done).length})`} />
+      <OrangeTitle title={`近日到期(${todos.filter((t) => !t.done).length})`} />
       {todos.length === 0 ? (
-        <Txt color={C.text2}>今天沒有到期的待辦。</Txt>
+        <Txt color={C.text2}>三天內沒有到期的待辦。</Txt>
       ) : (
         todos.map((t) => (
           // 點勾選框=完成/取消;點其他地方=打開客戶檔案
@@ -182,7 +186,7 @@ export default function Home() {
                   {t.content}
                 </Txt>
                 <Txt size={T.small} color={t.due && t.due < today && !t.done ? C.orange : C.text2} numberOfLines={1}>
-                  {`${customerById(s, t.customerId)?.name || ''}${t.due ? `・${t.due < today ? '已逾期 ' : ''}${fmtShortDate(t.due)}` : ''}`}
+                  {`${customerById(s, t.customerId)?.name || ''}${t.due ? `・${dueLabel(t.due, today)}${fmtShortDate(t.due)}` : ''}`}
                 </Txt>
               </View>
               {t.customerId ? <Image source={HOME_UI.chevron} style={styles.chev} /> : null}

@@ -1,14 +1,13 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { Panel } from './admin';
-import { Button, Chip, Field, Notice, Row, Segmented, Toggle, Txt } from './ui';
+import { Button, Chip, Field, Row, Segmented, Toggle, Txt } from './ui';
 import { Sheet } from './Sheet';
 import { C, SP, T } from '../theme';
 import { setState, showToast, useAppState } from '../store/store';
 import { customerById, visitById } from '../store/selectors';
 import { updateSettings } from '../store/actions';
 import { DEFAULT_SETTINGS } from '../store/seed';
-import { REPORT_SCHEMA } from '../services/report';
 import { copyText } from '../services/export';
 import { fmtDateTime } from '../lib/util';
 import type { IntegrationSettings, OutboxItem } from '../types';
@@ -27,9 +26,6 @@ export function IntegrationPanel() {
 
   return (
     <Panel title="對外串接(預留)" right={<Chip label={cur.enabled ? '已啟用' : '保留中'} tone={cur.enabled ? 'teal' : 'gray'} icon="sync" />}>
-      <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.md }}>
-        拜訪報告會整理成固定格式的 JSON({REPORT_SCHEMA}),之後可自動拋送到 ERP、CRM、Teams/LINE 群組或其他平台。POC 先保留在佇列,不實際送出。
-      </Txt>
       <Row style={{ justifyContent: 'space-between', marginBottom: SP.md }}>
         <Txt weight="600">啟用串接</Txt>
         <Toggle value={f.enabled} onChange={(v) => setF({ ...f, enabled: v })} />
@@ -55,7 +51,6 @@ export function IntegrationPanel() {
         options={[
           { value: 'on_confirm', label: '業務入庫時' },
           { value: 'on_review', label: '主管審閱後' },
-          { value: 'manual', label: '僅手動' },
         ]}
         style={{ marginBottom: SP.md }}
       />
@@ -69,7 +64,6 @@ export function IntegrationPanel() {
           showToast('已儲存串接設定', 'success');
         }}
       />
-      <Notice tone="gray" icon="warn" text="POC 沒有伺服器,啟用後也只會排入佇列。正式版會由後端送出並記錄成功/失敗與重送。" />
 
       <Row style={{ justifyContent: 'space-between', marginTop: SP.md, marginBottom: SP.sm }}>
         <Txt weight="700">拋送佇列({outbox.length})</Txt>
@@ -77,7 +71,7 @@ export function IntegrationPanel() {
       </Row>
       {outbox.length === 0 ? (
         <Txt size={T.small} color={C.text3}>
-          尚無資料。可在拜訪報告頁按「拋送」,或依上方觸發時機自動排入。
+          尚無資料
         </Txt>
       ) : (
         outbox.slice(0, 8).map((o) => {

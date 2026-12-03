@@ -171,13 +171,7 @@ export async function downloadFile(f: { uri: string; name: string; mime: string 
 export function VisitFiles({ v }: { v: Visit }) {
   const files = visitFiles(v);
   const zip = syncActive() ? exportZipUrl({ visits: [v.id], name: `${v.code}_原始檔` }) : '';
-  if (!files.length) {
-    return (
-      <Txt size={T.small} color={C.text3} style={{ marginBottom: SP.md }}>
-        這筆拜訪沒有上傳錄音、照片或檔案(用口述或文字輸入的拜訪只有文字內容)。
-      </Txt>
-    );
-  }
+  if (!files.length) return null;
   const groups = (['錄音', '照片', '檔案'] as const).map((g) => ({ g, list: files.filter((f) => f.group === g) })).filter((x) => x.list.length);
   return (
     <View style={{ marginBottom: SP.md }}>

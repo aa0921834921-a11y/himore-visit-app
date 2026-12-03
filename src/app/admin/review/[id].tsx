@@ -6,16 +6,18 @@ import { Button, Chip, Field, KeyValue, Notice, Row, Txt } from '../../../compon
 import { CoverageList } from '../../../components/Report';
 import { CorrectionNote } from '../../../components/CorrectionNote';
 import { CategoryList, ProfileUpdatesCard, VisitKindCard } from '../../../components/VisitInsights';
-import { AttachmentList, VisitFiles } from '../../../components/Attachments';
+import { visitFiles, VisitFiles } from '../../../components/Attachments';
 import { C, SP, T } from '../../../theme';
 import { showToast, useAppState } from '../../../store/store';
 import { customerById, setById, userById, visitById } from '../../../store/selectors';
-import { audit, enqueueOutbox, reviewVisit } from '../../../store/actions';
+import { audit, reviewVisit } from '../../../store/actions';
 import { buildVisitReport, reportToText } from '../../../services/report';
 import { copyText, saveTextFile, VISIT_STATUS_LABEL } from '../../../services/export';
 import { fmtDateTime } from '../../../lib/util';
 
-// B5 主管審閱:看拜訪報告(問題蒐集狀況、題外內容分類)→ 寫審閱意見 → 匯出/串接 → 設計下次訪談
+const NUM = ['一', '二', '三', '四', '五', '六'];
+
+// B5 主管審閱:看拜訪報告(問題蒐集狀況、七大資訊分類)→ 寫審閱意見 → 匯出 → 設計下次訪談
 export default function AdminReview() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const s = useAppState();
@@ -26,15 +28,20 @@ export default function AdminReview() {
   const c = customerById(s, v.customerId);
   const r = buildVisitReport(s, v);
   const nextSet = setById(s, v.review?.nextSetId);
-  const integ = s.settings.integration;
   const fname = `拜訪報告_${c?.name || v.code}_${v.code}`;
+  const sups = (v.raw.supplements || []).filter((x) => x.text);
+  const hasFiles = sups.length > 0 || visitFiles(v).length > 0;
+  const custLine = [r.customer.taxId ? `統編 ${r.customer.taxId}` : '', r.customer.category, r.customer.industries.join('、')].filter(Boolean).join('|');
+  // 沒有內容的區塊不顯示,標題編號跟著順延
+  let n = 0;
+  const no = (t: string) => `${NUM[n++]}、${t}`;
 
   const left = (
     <View style={wide ? { flex: 1.2 } : undefined}>
-      <Panel title="一、問題蒐集狀況">
+      <Panel title={no('問題蒐集狀況')}>
         <CoverageList r={r} v={v} />
       </Panel>
-      <Panel title="二、拜訪摘要|七大資訊分類">
+      <Panel title={no('拜訪摘要|七大資訊分類')}>
         {v.ai ? (
           <>
             <VisitKindCard v={v} editable={false} />
@@ -49,40 +56,23 @@ export default function AdminReview() {
 
   const right = (
     <View style={wide ? { flex: 1 } : undefined}>
-      <Panel title="三、客戶資料更新">
-        {v.ai?.profileUpdates?.length ? <ProfileUpdatesCard v={v} editable={false} /> : <Txt color={C.text3}>這次拜訪沒有需要更新的客戶資料。</Txt>}
-        {r.outOfScope.todos.length ? (
-          <>
-            <Txt size={T.small} weight="700" color={C.teal} style={{ marginTop: SP.sm }}>
-              待辦事項
-            </Txt>
-            {r.outOfScope.todos.map((t, i) => (
-              <View key={i}>
-                <Txt size={T.small} style={{ marginTop: 2 }}>
-                  ・{t.content}
-                  {t.due ? `(${t.due})` : ''}
-                </Txt>
-                <CorrectionNote v={v} text={t.content} />
-              </View>
-            ))}
-          </>
-        ) : null}
-      </Panel>
-      {v.raw.attachments?.length || v.raw.supplements?.length ? (
-        <Panel title="四、附件與補充">
-          {(v.raw.supplements || []).map((x) => (
-            <Txt key={x.id} size={T.small} color={C.text2} style={{ marginBottom: 4 }}>
-              ・{x.kind === 'text' ? '補充文字' : '補充口述'}:{x.text || '(錄音)'}
-            </Txt>
-          ))}
-          {v.raw.attachments?.length ? <AttachmentList items={v.raw.attachments} visit={v} /> : null}
+      {v.ai?.profileUpdates?.length ? (
+        <Panel title={no('客戶資料更新')}>
+          <ProfileUpdatesCard v={v} editable={false} />
         </Panel>
       ) : null}
-      <Panel title="原始檔案下載">
-        <VisitFiles v={v} />
-      </Panel>
-      <Panel title="五、主管審閱">
-        {v.status !== 'confirmed' ? <Notice tone="yellow" text="業務尚未確認入庫,目前是 AI 草稿,內容可能還會修改。" /> : null}
+      {hasFiles ? (
+        <Panel title={no('附件與檔案')}>
+          {sups.map((x) => (
+            <Txt key={x.id} size={T.small} color={C.text2} style={{ marginBottom: 4 }}>
+              ・{x.kind === 'text' ? '補充文字' : '補充口述'}:{x.text}
+            </Txt>
+          ))}
+          <VisitFiles v={v} />
+        </Panel>
+      ) : null}
+      <Panel title={no('主管審閱')}>
+        {v.status !== 'confirmed' ? <Notice tone="yellow" text="業務尚未確認入庫,內容可能還會修改。" /> : null}
         <Field label="審閱意見(業務端會看到)" multiline value={comment} onChangeText={setComment} placeholder="例:預算與決策流程要再釐清;下次請帶 GT 系列實績案例" />
         <Button
           title={v.review?.comment ? '更新審閱意見' : '完成審閱'}
@@ -108,12 +98,7 @@ export default function AdminReview() {
             <Button title="查看/調整題組" small variant="secondary" style={{ marginTop: SP.sm }} onPress={() => router.push('/admin/questions')} />
           </>
         ) : (
-          <>
-            <Txt size={T.small} color={C.text2} style={{ marginTop: 4, marginBottom: SP.sm }}>
-              初訪的共用題目不一定適合複訪。系統會依未蒐集題目、需求、異議與待辦先帶出建議題目,你可以自由增刪。
-            </Txt>
-            <Button title="設計第二次訪談問題" small icon="bank" disabled={!v.customerId || !v.ai} onPress={() => router.push(`/admin/followup/${v.id}`)} />
-          </>
+          <Button title="設計第二次訪談問題" small icon="bank" style={{ marginTop: SP.sm }} disabled={!v.customerId || !v.ai} onPress={() => router.push(`/admin/followup/${v.id}`)} />
         )}
       </Panel>
     </View>
@@ -147,27 +132,6 @@ export default function AdminReview() {
                 audit('export', `匯出報告 ${v.code}(txt)`, { visitId: v.id });
               }}
             />
-            <Button
-              title="匯出 JSON"
-              small
-              full={false}
-              variant="secondary"
-              icon="download"
-              onPress={async () => {
-                await saveTextFile(`${fname}.json`, JSON.stringify(r, null, 2), 'application/json');
-                audit('export', `匯出報告 ${v.code}(json)`, { visitId: v.id });
-              }}
-            />
-            <Button
-              title={`拋送到 ${integ?.name || '串接平台'}`}
-              small
-              full={false}
-              icon="sync"
-              onPress={() => {
-                enqueueOutbox(v.id, 'visit.manual');
-                showToast(integ?.enabled ? '已排入串接佇列' : '串接尚未啟用,已先保留在佇列', 'success');
-              }}
-            />
           </Row>
         }
       />
@@ -178,9 +142,11 @@ export default function AdminReview() {
           </Txt>
           {c ? <Button title="客戶資料" small full={false} variant="ghost" onPress={() => router.push('/admin/customers')} /> : null}
         </Row>
-        <Txt size={T.small} color={C.text2}>
-          {[r.customer.taxId ? `統編 ${r.customer.taxId}` : '', r.customer.category, r.customer.industries.join('、')].filter(Boolean).join('|') || '尚未填寫統編/分類/產業別'}
-        </Txt>
+        {custLine ? (
+          <Txt size={T.small} color={C.text2}>
+            {custLine}
+          </Txt>
+        ) : null}
         <Row style={{ flexWrap: 'wrap', marginVertical: SP.sm }}>
           <Chip label={v.visitType} tone="orange" />
           <Chip label={VISIT_STATUS_LABEL[v.status]} tone={v.status === 'confirmed' ? 'teal' : 'yellow'} />
@@ -191,20 +157,21 @@ export default function AdminReview() {
       <Panel title="拜訪互動">
         <KeyValue k="拜訪日期" v={fmtDateTime(r.interaction.date)} />
         <KeyValue k="拜訪人員" v={r.interaction.staff} />
-        <KeyValue k="目的" v={r.interaction.purpose} />
-        <KeyValue k="需求" v={r.interaction.needs} />
-        <Txt size={T.small} color={C.text2} style={{ marginTop: SP.xs }}>
-          追蹤事項
-        </Txt>
+        {r.interaction.purpose ? <KeyValue k="目的" v={r.interaction.purpose} /> : null}
+        {r.interaction.needs ? <KeyValue k="需求" v={r.interaction.needs} /> : null}
         {r.interaction.followUps.length ? (
-          r.interaction.followUps.map((x, i) => (
-            <Txt key={i} style={{ marginTop: 2 }}>
-              ・{x}
+          <>
+            <Txt size={T.small} color={C.text2} style={{ marginTop: SP.xs }}>
+              追蹤事項
             </Txt>
-          ))
-        ) : (
-          <Txt color={C.text3}>—</Txt>
-        )}
+            {r.interaction.followUps.map((x, i) => (
+              <View key={i}>
+                <Txt style={{ marginTop: 2 }}>・{x}</Txt>
+                <CorrectionNote v={v} text={r.outOfScope.todos[i]?.content} />
+              </View>
+            ))}
+          </>
+        ) : null}
         {r.customer.contacts.length ? (
           <Txt size={T.small} color={C.text2} style={{ marginTop: SP.sm }}>
             聯絡人:{r.customer.contacts.map((x) => `${x.name}${x.decisionRole ? `(${x.decisionRole})` : ''}`).join('、')}

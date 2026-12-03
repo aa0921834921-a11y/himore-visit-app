@@ -11,7 +11,6 @@ import {
   Chip,
   Icon,
   ListRow,
-  Notice,
   Row,
   Txt,
 } from "../../components/ui";
@@ -49,7 +48,7 @@ const SOURCES: { key: Method; icon: IconName; img: ImageSourcePropType; title: s
     icon: "upload",
     img: RUI.upload,
     title: "匯入錄音檔",
-    sub: "用手機內建錄音 App 錄好(適合長時間拜訪)",
+    sub: "匯入手機錄好的錄音",
   },
   {
     key: "dictation",
@@ -219,14 +218,9 @@ export default function StartRecord() {
                   <GlowChip tone="teal" label="客戶" />
                   <DarkChip label={sch ? "已安排" : "可略過"} />
                 </Row>
-                <Row style={{ alignItems: "baseline", marginTop: SP.md, marginBottom: 8 }} gap={6}>
-                  <Txt size={T.h3} weight="800">
-                    選擇客戶
-                  </Txt>
-                  <Txt size={T.small} color={C.text2}>
-                    {sch ? "(依行程安排)" : "(可稍後由 AI 建議)"}
-                  </Txt>
-                </Row>
+                <Txt size={T.h3} weight="800" style={{ marginTop: SP.md, marginBottom: 8 }}>
+                  選擇客戶
+                </Txt>
                 <GlassSelect
                   icon={LIST.icPeople}
                   value={customer?.name}
@@ -257,14 +251,9 @@ export default function StartRecord() {
               // 初次拜訪的新客戶:現場拍名片,自動建立客戶並帶入這次拜訪
               <Pressable onPress={() => setCardOpen(true)} style={styles.cardBtn} accessibilityRole="button" accessibilityLabel="拍名片建立新客戶">
                 <Icon name="photo" size={20} color={C.teal} />
-                <View style={{ flex: 1 }}>
-                  <Txt weight="700" color={C.teal}>
-                    拍名片建立新客戶
-                  </Txt>
-                  <Txt size={T.tiny + 1} color={C.text2}>
-                    初次拜訪適用:AI 讀出公司與聯絡人,建立後自動帶入
-                  </Txt>
-                </View>
+                <Txt weight="700" color={C.teal} style={{ flex: 1 }}>
+                  拍名片建立新客戶
+                </Txt>
                 <Image source={HOME_UI.chevron} style={{ width: 14, height: 14 }} />
               </Pressable>
             ) : null}
@@ -276,11 +265,6 @@ export default function StartRecord() {
                 </Pressable>
               </Row>
             ) : null}
-            {sch ? (
-              <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.md }}>
-                客戶、類型與題組由管理者安排,無法修改
-              </Txt>
-            ) : null}
           </GlassFrame>
 
           <View style={{ marginTop: SP.lg }}>
@@ -289,18 +273,6 @@ export default function StartRecord() {
           {SOURCES.map((x) => (
             <ChoiceRow key={x.key} title={x.title} sub={x.sub} icon={x.img} on={source === x.key} onPress={() => setSource(x.key)} />
           ))}
-          {source === "recording" ? (
-            <Notice
-              tone="yellow"
-              text="選擇錄音後會先顯示錄音同意聲明;客戶不同意時可改用口述。錄音中可以關掉螢幕,會繼續錄(App 版)。"
-            />
-          ) : null}
-          {source === "import" ? (
-            <Notice
-              tone="gray"
-              text="iPhone 網頁版螢幕一關就無法錄音,長時間拜訪建議用「語音備忘錄」錄好再匯入。"
-            />
-          ) : null}
         </>
       )}
 

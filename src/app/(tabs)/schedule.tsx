@@ -170,7 +170,7 @@ export default function MySchedule() {
         {/* 時間軸清單 */}
         {items.length === 0 ? (
           <Txt color={C.text2} center style={{ marginTop: SP.xl }}>
-            這天還沒有行程。按「+ 新增行程」安排拜訪。
+            這天還沒有行程
           </Txt>
         ) : (
           <View style={{ marginTop: SP.lg }}>
@@ -226,9 +226,11 @@ export default function MySchedule() {
                         <Txt size={T.h3} weight="800" numberOfLines={1} style={{ textDecorationLine: st === 'cancelled' ? 'line-through' : 'none' }}>
                           {c?.name || '未知客戶'}
                         </Txt>
-                        <Txt size={T.small} color={C.text2} numberOfLines={2}>
-                          目的:{x.purpose || '未填寫'}
-                        </Txt>
+                        {x.purpose ? (
+                          <Txt size={T.small} color={C.text2} numberOfLines={2}>
+                            目的:{x.purpose}
+                          </Txt>
+                        ) : null}
                       </View>
                       <View style={{ alignItems: 'flex-end', gap: 8 }}>
                         {isManagerArranged(x) ? <OrangeChip label="主管安排" /> : null}
@@ -239,19 +241,19 @@ export default function MySchedule() {
                         ) : null}
                       </View>
                     </Row>
-                    <View style={styles.line} />
+                    {st === 'cancelled' || set || x.note ? <View style={styles.line} /> : null}
                     {st === 'cancelled' ? (
                       <Txt size={T.small} color="#FF9A96">
-                        取消原因:{x.cancelReason || '未填寫'}
+                        {x.cancelReason ? `取消原因:${x.cancelReason}` : '已取消'}
                       </Txt>
-                    ) : (
+                    ) : set ? (
                       <Row gap={8}>
                         <Image source={RUI.layers} style={{ width: 20, height: 20 }} />
                         <Txt size={T.small} color={C.text2} numberOfLines={1} style={{ flex: 1 }}>
-                          題組:{set?.name || '未指定'}
+                          題組:{set.name}
                         </Txt>
                       </Row>
-                    )}
+                    ) : null}
                     {x.note && st !== 'cancelled' ? (
                       <Txt size={T.small} color={C.text3} style={{ marginTop: 4 }} numberOfLines={2}>
                         備註:{x.note}
@@ -261,11 +263,6 @@ export default function MySchedule() {
                 </Animated.View>
               );
             })}
-            {movable.length > 1 ? (
-              <Txt size={T.tiny} color={C.text3} center style={{ marginTop: SP.sm }}>
-                按住右側 ≡ 上下拖拉可調整拜訪順序(時段不變,客戶依新順序排入)
-              </Txt>
-            ) : null}
           </View>
         )}
       </ScrollView>

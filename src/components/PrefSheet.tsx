@@ -57,9 +57,11 @@ function PrefCard({ pref, index, total, onDecide }: { pref: PrefSuggestion; inde
           來源:{pref.sourceLabel}
         </Txt>
       </Card>
-      <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.md }}>
-        對象:{pref.target === 'contact' ? '聯絡人' : '客戶'}({pref.targetName})
-      </Txt>
+      {pref.target === 'contact' ? (
+        <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.md }}>
+          聯絡人:{pref.targetName}
+        </Txt>
+      ) : null}
       <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.xs }}>
         敏感度
       </Txt>
@@ -71,9 +73,7 @@ function PrefCard({ pref, index, total, onDecide }: { pref: PrefSuggestion; inde
           { value: 'restricted', label: '限定' },
         ]}
       />
-      <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.sm, marginBottom: SP.lg }}>
-        「限定」的內容只在客戶檔案中顯示,後台匯出 CSV 時預設不包含。
-      </Txt>
+      <View style={{ height: SP.lg }} />
       {editing ? (
         <View style={{ gap: SP.sm }}>
           <Button title="儲存並接受" disabled={!draft.trim()} onPress={() => onDecide(pref.id, { content: draft.trim(), decision: 'accepted' })} />

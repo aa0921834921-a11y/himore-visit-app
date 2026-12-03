@@ -48,9 +48,6 @@ export function QuickAddCustomer({
         onChangeText={setName}
         error={exists ? "已有同名客戶,請直接選擇" : undefined}
       />
-      <Txt size={T.small} color={C.text3}>
-        其他資料(聯絡人、產業)可之後在客戶檔案或後台補齊。客戶編號由系統自動產生。
-      </Txt>
     </Sheet>
   );
 }
@@ -93,7 +90,7 @@ export function CustomerPicker({
       />
       {list.length === 0 ? (
         <Txt color={C.text2} style={{ paddingVertical: SP.lg }}>
-          找不到符合的客戶,可改搜尋條件
+          找不到符合的客戶
         </Txt>
       ) : (
         list.map((c) => (

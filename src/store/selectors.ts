@@ -1,5 +1,5 @@
 import type { AnswerItem, AppState, CategoryItem, CategoryKey, Customer, Question, QuestionSet, QuestionSetItem, Schedule, Todo, User, Visit, VisitKind, VisitType } from '../types';
-import { ymd } from '../lib/util';
+import { addDays, ymd } from '../lib/util';
 
 export const currentUser = (s: AppState): User | undefined => s.users.find((u) => u.id === s.sessionUserId);
 export const userById = (s: AppState, id?: string) => s.users.find((u) => u.id === id);
@@ -54,10 +54,12 @@ export function pendingUploads(s: AppState, userId?: string): Visit[] {
   return s.visits.filter((v) => (!userId || v.salesId === userId) && v.status !== 'draft' && v.upload !== 'done');
 }
 
-export function todosDue(s: AppState, userId: string): Todo[] {
+/** 首頁「近日到期」:三天內(今天、明天、後天)到期,以及已逾期還沒完成的待辦 */
+export function todosDue(s: AppState, userId: string, days = 3): Todo[] {
   const t = ymd();
+  const until = ymd(addDays(new Date(), days - 1));
   return s.todos
-    .filter((x) => x.ownerId === userId && x.due && x.due <= t && (!x.done || x.doneAt === t)) // 今天完成的仍顯示(可取消),隔天才移除
+    .filter((x) => x.ownerId === userId && x.due && x.due <= until && (!x.done || x.doneAt === t)) // 今天完成的仍顯示(可取消),隔天才移除
     .sort((a, b) => (a.due || '').localeCompare(b.due || ''));
 }
 

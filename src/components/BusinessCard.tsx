@@ -164,8 +164,7 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
     >
       {step === 'choose' ? (
         <Txt size={T.small} color={C.text2}>
-          拍下新客戶的名片,AI 會讀出公司名稱、電話、地址、網址,以及聯絡人的姓名、職稱、部門、手機與 Email,預先填好客戶資料,確認後建立。{'\n\n'}
-          拍攝建議:名片放平、置中,光線充足,避免反光與手指遮擋。
+          名片放平、置中,光線充足,避免反光。
         </Txt>
       ) : null}
 
@@ -181,7 +180,7 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
 
       {step === 'result' && res ? (
         <>
-          {res.demo ? <Notice tone="yellow" icon="warn" text="示範模式:沒有設定 AI 伺服器,以下是示範名片資料。設定 AI 伺服器並開啟照片辨識模型後,會讀取實際名片。" /> : null}
+          {res.demo ? <Notice tone="yellow" icon="warn" text="示範模式:以下是示範名片資料" /> : null}
           <Row style={{ alignItems: 'flex-start' }} gap={SP.md}>
             {photo ? <Image source={{ uri: photo }} style={{ width: 110, height: 66, borderRadius: R.sm }} resizeMode="cover" /> : null}
             <View style={{ flex: 1 }}>
@@ -214,7 +213,7 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
                 <Row gap={SP.sm} style={{ paddingVertical: SP.sm }}>
                   <Loader size={26} />
                   <Txt size={T.small} color={C.text2}>
-                    {lk.progress || '查詢中'}…(約 10~30 秒,可以先看下方聯絡人)
+                    {lk.progress || '查詢中'}…
                   </Txt>
                 </Row>
               ) : null}
@@ -229,7 +228,7 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
                   {!lk.data.found && lk.data.candidates.length ? (
                     <>
                       <Txt size={T.small} color={C.text2} style={{ marginBottom: 4 }}>
-                        經濟部登記有 {lk.data.candidates.length} 家名稱相近的公司,請選擇是哪一家:
+                        找到 {lk.data.candidates.length} 家名稱相近的公司,請選擇:
                       </Txt>
                       {lk.data.candidates.map((c) => (
                         <ListRow key={c.tax_id} title={c.name} sub={`統編 ${c.tax_id}・${c.address || ''}`} onPress={() => runLookup(res, c.tax_id)} />
@@ -237,7 +236,9 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
                     </>
                   ) : null}
                   {!lk.data.found && !lk.data.candidates.length ? (
-                    <Txt size={T.small} color={C.text2}>經濟部商工登記查不到「{res.customer.name}」。名片上可能是簡稱或品牌名,建立客戶時可手動輸入。</Txt>
+                    <Txt size={T.small} color={C.text2}>
+                      經濟部商工登記查不到「{res.customer.name}」
+                    </Txt>
                   ) : null}
                   {rows.map((r) => (
                     <Checkbox
@@ -258,18 +259,13 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
                       {e}
                     </Txt>
                   ))}
-                  {rows.length ? (
-                    <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: 4 }}>
-                      勾選的欄位會在「建立新客戶」時預先填入,仍可再修改。AI 建議的分類請確認後再存檔。
-                    </Txt>
-                  ) : null}
                 </>
               ) : null}
             </Card>
           ) : null}
-          {lk.status === 'idle' ? (
+          {lk.status === 'idle' && !res.demo && serverConfig() && !res.customer.name ? (
             <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.sm }}>
-              {res.demo || !serverConfig() ? '連上 AI 伺服器後,會自動依公司名稱上網查詢統編、負責人、產業等資料。' : !res.customer.name ? '沒有讀到公司名稱,無法上網查詢公司資料。' : ''}
+              沒有讀到公司名稱,無法查詢公司資料
             </Txt>
           ) : null}
           {res.contact ? (
@@ -284,12 +280,7 @@ export function BusinessCardFlow({ visible, onClose, onDone, canEditOwner }: { v
               <KeyValue k="Email" v={res.contact.email} />
             </Card>
           ) : null}
-          {res.duplicates.length ? (
-            <Notice tone="red" icon="warn" text={`系統裡已經有相似的客戶:${res.duplicates.map((d) => d.name).join('、')}。若是同一家公司,請改為「加為聯絡人」,避免重複建立。`} />
-          ) : null}
-          <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: SP.sm }}>
-            按「建立新客戶」後可再修改所有欄位;沒查到的資料(例如所屬產業、射出產品),之後拜訪時由 AI 補上。
-          </Txt>
+          {res.duplicates.length ? <Notice tone="red" icon="warn" text={`系統裡已有相似的客戶:${res.duplicates.map((d) => d.name).join('、')}。若是同一家,請改按「加為聯絡人」。`} /> : null}
         </>
       ) : null}
     </Sheet>

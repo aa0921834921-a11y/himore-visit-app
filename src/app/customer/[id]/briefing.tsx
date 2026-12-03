@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Header, Screen } from '../../../components/Screen';
-import { Button, Card, Chip, FactChip, Icon, KeyValue, Notice, Row, Txt } from '../../../components/ui';
+import { Button, Card, Chip, Icon, KeyValue, Row, Txt } from '../../../components/ui';
 import { C, SP, T } from '../../../theme';
 import { useAppState } from '../../../store/store';
 import { ScheduleSheet } from '../../../components/ScheduleSheet';
@@ -22,7 +22,7 @@ import {
   userById,
 } from '../../../store/selectors';
 import { audit } from '../../../store/actions';
-import { addDays, fmtDate, ymd } from '../../../lib/util';
+import { addDays, fmtDate, fmtShortDate, ymd } from '../../../lib/util';
 
 // S16 拜訪前簡報(A:初次 T-S16A-*;B:複訪 T-S16B-*):只引用已確認入庫的資料;「開始記錄」預帶客戶與題組
 export default function Briefing() {
@@ -46,7 +46,14 @@ export default function Briefing() {
   const todos = openTodosOfCustomer(s, c.id);
   const kp = knownAndPending(s, c.id, set?.id);
   const follow = pendingFollowups(s, c.id);
-  const facts = last?.ai?.facts.filter((f) => f.kind !== 'commitment') || [];
+  const lastPoints = last?.ai?.summary.keyPoints.text;
+  const basics = [
+    { k: '產業別', v: industriesOf(c).join('、') },
+    { k: '客戶分類', v: c.category },
+    { k: '地址', v: c.address },
+    { k: '主要產品', v: c.mainProducts },
+    { k: '負責業務', v: userById(s, c.ownerId)?.name },
+  ].filter((x) => x.v);
 
   // 只有從「今日拜訪/我的行程」的行程進來才能開始記錄;從客戶檔案看簡報時,下一次拜訪要先排行程
   const me = currentUser(s);
@@ -71,7 +78,7 @@ export default function Briefing() {
         <Chip label={first ? '初次拜訪' : '複訪'} tone={first ? 'teal' : 'orange'} />
         {sch ? (
           <Txt size={T.small} color={C.text2}>
-            今日 {sch.time}
+            {sch.date === ymd() ? '今日' : fmtShortDate(sch.date)} {sch.time}
             {sch.note ? `・${sch.note}` : ''}
           </Txt>
         ) : null}
@@ -87,13 +94,7 @@ export default function Briefing() {
           </Txt>
         ) : null}
         {first ? (
-          <>
-            <KeyValue k="產業別" v={industriesOf(c).join('、') || undefined} />
-            <KeyValue k="客戶分類" v={c.category} />
-            <KeyValue k="地址" v={c.address} />
-            <KeyValue k="主要產品" v={c.mainProducts || '待了解'} />
-            <KeyValue k="負責業務" v={userById(s, c.ownerId)?.name} />
-          </>
+          basics.map((x) => <KeyValue key={x.k} k={x.k} v={x.v} />)
         ) : (
           <Txt size={T.small} color={C.text2}>
             上次拜訪:{fmtDate(last?.visitAt)}
@@ -148,33 +149,29 @@ export default function Briefing() {
               );
             })}
           </Card>
-          <Notice tone="yellow" icon="warn" text="首次拜訪,尚無歷史紀錄;請先確認窗口與決策流程。" />
         </>
       ) : (
         <>
-          <Card style={{ marginBottom: SP.md }}>
-            <Txt size={T.small} weight="700" color={C.teal} style={{ marginBottom: 4 }}>
-              上次拜訪概要
-            </Txt>
-            <Txt>{last?.ai?.summary.keyPoints.text || '未知'}</Txt>
-            {facts.length ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: SP.sm }}>
-                {facts.slice(0, 5).map((f) => (
-                  <FactChip key={f.id} label={f.text} />
-                ))}
-              </View>
-            ) : null}
-          </Card>
-          <Card style={{ marginBottom: SP.md }}>
-            <Txt size={T.small} weight="700" color={C.teal} style={{ marginBottom: 4 }}>
-              未完成承諾
-            </Txt>
-            {todos.length ? <Txt>{todos.map((t) => t.content).join(';')}。</Txt> : <Txt color={C.text3}>沒有未完成的承諾</Txt>}
-          </Card>
+          {lastPoints && lastPoints !== '未知' ? (
+            <Card style={{ marginBottom: SP.md }}>
+              <Txt size={T.small} weight="700" color={C.teal} style={{ marginBottom: 4 }}>
+                上次拜訪概要
+              </Txt>
+              <Txt>{lastPoints}</Txt>
+            </Card>
+          ) : null}
+          {todos.length ? (
+            <Card style={{ marginBottom: SP.md }}>
+              <Txt size={T.small} weight="700" color={C.teal} style={{ marginBottom: 4 }}>
+                未完成承諾
+              </Txt>
+              <Txt>{todos.map((t) => t.content).join(';')}。</Txt>
+            </Card>
+          ) : null}
           {follow.length ? (
             <Card tone="warn" style={{ marginBottom: SP.md }}>
               <Txt size={T.small} weight="700" color={C.yellow} style={{ marginBottom: 4 }}>
-                待補問(上次未問到或只取得部分,本次自動帶入)
+                待補問
               </Txt>
               {follow.map((f) => (
                 <View key={f.questionId} style={{ paddingVertical: 6 }}>
@@ -182,54 +179,54 @@ export default function Briefing() {
                     {f.question?.code} {f.question?.text}
                   </Txt>
                   <Txt size={T.small} color={C.text2}>
-                    {f.status === 'partial' ? `已知:${f.answer || '—'}|請補問:${f.missing || '其餘資訊'}` : '上次未問到'}
+                    {f.status === 'partial' ? [f.answer ? `已知:${f.answer}` : '', `請補問:${f.missing || '其餘資訊'}`].filter(Boolean).join('|') : '上次未問到'}
                   </Txt>
                 </View>
               ))}
-              <Txt size={T.tiny + 1} color={C.text3} style={{ marginTop: 4 }}>
-                已取得的題目不再重複問;客戶拒答或不適用,在確認頁標「客戶未提供/不適用」即暫停追蹤。
-              </Txt>
             </Card>
           ) : null}
-          <Card tone="accent" style={{ marginBottom: SP.md }}>
-            <Pressable onPress={() => setShowKnown(!showKnown)} style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={{ flex: 1 }}>
-                <Txt size={T.small} weight="700" color={C.teal} style={{ marginBottom: 4 }}>
-                  已知與待問({set?.name})
-                </Txt>
-                <Txt>
-                  已知 {kp.known.length} 題;待問:
-                  {kp.pending.length
-                    ? kp.pending
-                        .map((p) => {
-                          const q = questionById(s, p.questionId);
-                          return `${q?.code} ${q?.text.replace(/[??]$/, '')}`;
-                        })
-                        .join('、')
-                    : '無'}
-                </Txt>
-              </View>
-              <Icon name="down" size={18} color={C.text2} style={{ transform: [{ rotate: showKnown ? '180deg' : '0deg' }] }} />
-            </Pressable>
-            {showKnown
-              ? kp.known.map((k) => {
-                  const q = questionById(s, k.questionId);
-                  return (
-                    <View key={k.questionId} style={{ marginTop: SP.sm }}>
-                      <Txt size={T.small} color={C.text2}>
-                        {q?.code} {q?.text}
-                      </Txt>
-                      <Txt size={T.small}>{kp.answered.get(k.questionId)}</Txt>
-                    </View>
-                  );
-                })
-              : null}
-          </Card>
+          {kp.known.length || kp.pending.length ? (
+            <Card tone="accent" style={{ marginBottom: SP.md }}>
+              <Pressable onPress={() => setShowKnown(!showKnown)} disabled={!kp.known.length} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flex: 1 }}>
+                  <Txt size={T.small} weight="700" color={C.teal} style={{ marginBottom: 4 }}>
+                    已知與待問({set?.name})
+                  </Txt>
+                  <Txt>
+                    {[
+                      kp.known.length ? `已知 ${kp.known.length} 題` : '',
+                      kp.pending.length
+                        ? `待問:${kp.pending
+                            .map((p) => {
+                              const q = questionById(s, p.questionId);
+                              return `${q?.code} ${q?.text.replace(/[??]$/, '')}`;
+                            })
+                            .join('、')}`
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(';')}
+                  </Txt>
+                </View>
+                {kp.known.length ? <Icon name="down" size={18} color={C.text2} style={{ transform: [{ rotate: showKnown ? '180deg' : '0deg' }] }} /> : null}
+              </Pressable>
+              {showKnown
+                ? kp.known.map((k) => {
+                    const q = questionById(s, k.questionId);
+                    return (
+                      <View key={k.questionId} style={{ marginTop: SP.sm }}>
+                        <Txt size={T.small} color={C.text2}>
+                          {q?.code} {q?.text}
+                        </Txt>
+                        <Txt size={T.small}>{kp.answered.get(k.questionId)}</Txt>
+                      </View>
+                    );
+                  })
+                : null}
+            </Card>
+          ) : null}
         </>
       )}
-      <Txt size={T.tiny + 1} color={C.text3} center>
-        僅引用已確認入庫的紀錄
-      </Txt>
     </Screen>
   );
 }

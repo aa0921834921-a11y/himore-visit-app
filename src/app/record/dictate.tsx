@@ -184,13 +184,6 @@ export default function Dictate() {
         ]}
         style={{ marginBottom: SP.lg, opacity: items.length ? 1 : 0.5 }}
       />
-      {!items.length && mode === "free" ? (
-        <Notice
-          tone="gray"
-          icon="bank"
-          text="這次拜訪沒有題組,直接自由口述即可。"
-        />
-      ) : null}
 
       {mode === "guided" && item && q ? (
         <>
@@ -257,7 +250,7 @@ export default function Dictate() {
       {rec.permission === "denied" ? (
         <Notice
           tone="yellow"
-          text="麥克風權限已關閉,可直接在下方打字(也可用鍵盤的語音輸入)。"
+          text="麥克風權限已關閉,可直接在下方打字。"
         />
       ) : null}
       {rec.error ? <Notice tone="red" text={rec.error} /> : null}

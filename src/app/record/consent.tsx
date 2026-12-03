@@ -5,7 +5,7 @@ import { Header, Screen } from "../../components/Screen";
 import { Button, Row, Txt } from "../../components/ui";
 import { GlassFrame } from "../../components/GlassFrame";
 import { DarkChip } from "../../components/ListUI";
-import { FLOW, LIST, LOGIN, RUI } from "../../assets";
+import { FLOW, LIST, RUI } from "../../assets";
 import { C, SP, T } from "../../theme";
 import { useAppState } from "../../store/store";
 import { customerById, visitById } from "../../store/selectors";
@@ -78,13 +78,6 @@ export default function Consent() {
           </Txt>
         ) : null}
       </GlassFrame>
-      <Row style={{ marginTop: SP.xl, alignItems: "flex-start", paddingHorizontal: SP.sm }}>
-        <Image source={LOGIN.info} style={{ width: 24, height: 24, marginTop: 2 }} />
-        <View style={[styles.vsep, { height: 40 }]} />
-        <Txt size={T.small} color={C.text2} style={{ flex: 1, lineHeight: 22 }}>
-          按下「已取得客戶同意」後,系統會記錄同意時間、操作人與聲明版本,才會開始錄音。
-        </Txt>
-      </Row>
     </Screen>
   );
 }

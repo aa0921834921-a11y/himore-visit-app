@@ -260,7 +260,14 @@ export default function AdminCalendar() {
               const items = inRange.filter((x) => x.salesId === u.id && x.date === d);
               const k = `${u.id}|${d}`;
               return (
-                <Pressable key={d} onHoverIn={() => setHover(k)} onHoverOut={() => setHover((h) => (h === k ? '' : h))} style={[styles.dayCell, { width: colW }, d === today && styles.todayCol]}>
+                // 用 pointerenter/leave(移到格子裡的行程或「+」上不會觸發離開);之前用 Pressable 的 hover,
+                // 滑鼠在格子內的子元件之間移動會一直「離開又進入」,「+」就忽隱忽現
+                <View
+                  key={d}
+                  onPointerEnter={() => setHover(k)}
+                  onPointerLeave={() => setHover((h) => (h === k ? '' : h))}
+                  style={[styles.dayCell, { width: colW }, d === today && styles.todayCol]}
+                >
                   {items.map((x) => eventChip(x, false, colW < 120))}
                   {/* 已有行程的格子也先留好「+」的位置,滑鼠移過去才顯示;不然格子會忽高忽低、畫面閃動 */}
                   {addBox({
@@ -268,7 +275,7 @@ export default function AdminCalendar() {
                     hidden: items.length > 0 && hover !== k,
                     onPress: () => openNew(d, u.id),
                   })}
-                </Pressable>
+                </View>
               );
             })}
           </View>

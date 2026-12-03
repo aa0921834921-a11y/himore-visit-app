@@ -75,7 +75,7 @@ function CardList<Rw>({
           // 立體:底下墊一層同色的深色底座(露出下緣 5px),上面是整圈配色外框的卡片;按下時卡片往下壓
           <View key={keyOf(r)} style={columns > 1 ? { width: `${100 / columns}%`, paddingHorizontal: SP.sm / 2, marginBottom: SP.md } : null}>
             <View style={[styles.cardBase, { backgroundColor: a + '59', shadowColor: a }, columns > 1 && { flex: 1 }]}>
-              <Pressable disabled={!onRowPress} onPress={() => onRowPress?.(r)} style={({ pressed }) => [styles.card, { borderColor: a }, pressed && onRowPress ? { transform: [{ translateY: 3 }] } : null]}>
+              <Pressable disabled={!onRowPress} onPress={() => onRowPress?.(r)} style={({ pressed }) => [styles.card, { borderColor: a }, columns > 1 && { flexGrow: 1 }, pressed && onRowPress ? { transform: [{ translateY: 3 }] } : null]}>
                 <View pointerEvents="none" style={styles.cardShine} />
                 {card ? (
                   card(r)

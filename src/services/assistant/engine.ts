@@ -114,6 +114,8 @@ export async function runAssistant(message: string, history: { role: string; tex
       return /^[/\uFF0F]\s*(help|h|\?|\uFF1F|說明|幫助|指令)?\s*$/i.test(m) ? helpReply(sc.isAdmin) : helpReply(sc.isAdmin, 'AI 助理不用打指令,直接用一句話說你要做什麼就好。');
     }
     if (!/[\u4e00-\u9fff\d]/.test(m) && m.length <= 6) return helpReply(sc.isAdmin, '我不太確定你要做什麼,可以這樣問:');
+    // 問行程(「今天有安排行程嗎」「明天排了哪些拜訪」):直接查行程,不送去語言模型(它會誤判成「幫我排行程」)
+    if (isScheduleQuestion(m)) return scheduleReply(s, sc, m);
     onProgress('理解問題中');
     intent = await llm.intent(message, history, sc.isAdmin, onProgress);
   }
@@ -164,6 +166,34 @@ export async function runAssistant(message: string, history: { role: string; tex
     default:
       return ask(c);
   }
+}
+
+// ---------------------------------------------------------------- 查行程(程式直接回答)
+
+/** 是在「問」行程,不是要「排」行程 */
+export function isScheduleQuestion(m: string): boolean {
+  if (/幫我(排|安排|新增|加)|排入|改到|取消|刪除/.test(m)) return false;
+  return /行程|有(安排|排)|排了|安排了|要拜訪|要去(哪|拜訪)|拜訪(哪|誰)/.test(m) && /嗎|什麼|哪些|哪幾|幾(個|筆|家)|有沒有|看|\?|？|列出|查/.test(m);
+}
+
+function scheduleReply(s: AppState, sc: Scope, m: string): Reply {
+  const today = new Date();
+  const f = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const period = parsePeriod(m) || { from: f(today), to: f(today), label: '今天' };
+  const sales = sc.isAdmin ? matchSales(salesInText(m, s.users), s.users).ids : [sc.me.id];
+  const list = s.schedules
+    .filter((x) => x.status !== 'cancelled' && x.date >= period.from && x.date <= period.to && (!sales.length || sales.includes(x.salesId)))
+    .sort((p, q) => (p.date + p.time).localeCompare(q.date + q.time));
+  const label = period.from === period.to ? (period.from === f(today) ? '今天' : mdOf(period.from)) : periodShort(period);
+  const who = sc.isAdmin ? (sales.length ? sales.map((id) => userById(s, id)?.name).join('、') : '全組') : '';
+  if (!list.length) return reply([text(`${label}${who}沒有安排拜訪。`)]);
+  const multiDay = period.from !== period.to;
+  const lines = list.slice(0, 30).map((x) => {
+    const done = x.visitId ? s.visits.find((v) => v.id === x.visitId) : undefined;
+    const st = done ? (done.status === 'confirmed' ? '(已記錄)' : '(記錄中)') : '';
+    return `・${multiDay ? `${mdOf(x.date)} ` : ''}${x.time} ${shortCustomer(customerById(s, x.customerId)?.name)}${x.purpose ? `:${x.purpose}` : ''}${sc.isAdmin && sales.length !== 1 ? `(${userById(s, x.salesId)?.name || ''})` : ''}${st}`;
+  });
+  return reply([text(`${label}${who}共 ${list.length} 個拜訪行程:\n${lines.join('\n')}`)]);
 }
 
 // ---------------------------------------------------------------- 1、7 問拜訪紀錄(主管可問全組)

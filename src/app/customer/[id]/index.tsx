@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Header, Screen } from '../../../components/Screen';
@@ -28,7 +28,7 @@ import {
   visitKindOf,
 } from '../../../store/selectors';
 import { addressOf, machinesText, optionsOf } from '../../../store/options';
-import { deletePreference, toggleTodo } from '../../../store/actions';
+import { backfillPrefs, deletePreference, toggleTodo } from '../../../store/actions';
 import { addDays, fmtDate, fmtShortDate, truncate, ymd } from '../../../lib/util';
 import type { Contact, Customer, FieldSource } from '../../../types';
 
@@ -37,6 +37,10 @@ type Tab = 'overview' | 'company' | 'contacts' | 'visits' | 'prefs';
 // S14 客戶檔案:五大頁籤(總覽/公司基本資料/聯絡人/拜訪紀錄/偏好與避免)。只顯示已確認入庫的資料
 export default function CustomerDetail() {
   const { id, tab: tabParam } = useLocalSearchParams<{ id: string; tab?: Tab }>();
+  // 舊的拜訪確認時沒逐張確認的偏好,打開客戶檔案時補進來
+  useEffect(() => {
+    if (id) backfillPrefs(id);
+  }, [id]);
   const s = useAppState();
   const me = currentUser(s);
   const [tab, setTab] = useState<Tab>(tabParam || 'overview');

@@ -132,13 +132,14 @@ export function confirmVisit(visitId: string) {
   const v = s.visits.find((x) => x.id === visitId);
   if (!v || !v.ai) return;
   const at = nowIso();
-  const prefs = v.ai.prefs.filter((p) => p.decision === 'accepted' && v.customerId);
+  // 偏好與避免事項:沒有按「略過」的都寫入客戶檔案(之前只寫「已採用」的,沒逐張確認就會漏掉)
+  const prefs = v.ai.prefs.filter((p) => p.decision !== 'skipped' && v.customerId);
   const todos = v.ai.todos.filter((t) => t.keep && t.content.trim());
   const updates = (v.ai.profileUpdates || []).filter(isAcceptedUpdate);
   setState((st) => ({
     ...st,
     customers: v.customerId && updates.length ? st.customers.map((c) => (c.id === v.customerId ? applyProfileUpdates(c, updates, v, st.sessionUserId || '', at) : c)) : st.customers,
-    visits: st.visits.map((x) => (x.id === visitId ? { ...x, status: 'confirmed', confirmedAt: at, confirmedBy: st.sessionUserId, updatedAt: at } : x)),
+    visits: st.visits.map((x) => (x.id === visitId ? { ...x, status: 'confirmed', confirmedAt: at, confirmedBy: st.sessionUserId, updatedAt: at, ai: x.ai ? { ...x.ai, prefs: x.ai.prefs.map((p) => (p.decision === 'pending' ? { ...p, decision: 'accepted' } : p)) } : x.ai } : x)),
     preferences: [
       ...prefs.map((p) => ({
         id: uid('pref'),
@@ -638,4 +639,26 @@ export function upsertUser(u: Partial<User> & { name: string; account: string })
 
 export function updateSettings(patch: Partial<Settings>) {
   setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+}
+
+/** 補救:之前確認入庫時沒逐張確認的偏好沒有寫進客戶檔案,打開客戶檔案時補進去 */
+export function backfillPrefs(customerId: string) {
+  const s = getState();
+  const miss = s.visits.filter(
+    (v) => v.customerId === customerId && v.status === 'confirmed' && v.ai?.prefs.some((p) => p.decision === 'pending') && !s.preferences.some((p) => p.sourceVisitId === v.id),
+  );
+  if (!miss.length) return;
+  const at = nowIso();
+  setState((st) => ({
+    ...st,
+    preferences: [
+      ...miss.flatMap((v) =>
+        (v.ai?.prefs || [])
+          .filter((p) => p.decision !== 'skipped')
+          .map((p) => ({ id: uid('pref'), customerId, type: p.type, content: p.content, target: p.target, targetName: p.targetName, sensitivity: p.sensitivity, sourceVisitId: v.id, sourceText: p.sourceText, createdAt: at })),
+      ),
+      ...st.preferences,
+    ],
+    visits: st.visits.map((x) => (miss.some((m) => m.id === x.id) && x.ai ? { ...x, updatedAt: at, ai: { ...x.ai, prefs: x.ai.prefs.map((p) => (p.decision === 'pending' ? { ...p, decision: 'accepted' } : p)) } } : x)),
+  }));
 }

@@ -7,7 +7,6 @@ import {
   Card,
   Checkbox,
   Chip,
-  FactChip,
   Field,
   Icon,
   Notice,
@@ -22,10 +21,12 @@ import { PrefSheet } from "../../../components/PrefSheet";
 import { Sheet } from "../../../components/Sheet";
 import { promptDialog } from "../../../components/Dialog";
 import { AttachmentList } from "../../../components/Attachments";
-import { CategoryList, ProfileUpdatesCard, VisitKindCard } from "../../../components/VisitInsights";
+import { CategoryList, ProfileUpdatesCard } from "../../../components/VisitInsights";
+import { hasNumber, NumText } from "../../../components/NumText";
 import { C, R, SP, T } from "../../../theme";
 import { useAppState } from "../../../store/store";
 import {
+  categoriesOf,
   currentUser,
   customerById,
   isHandled,
@@ -69,12 +70,9 @@ export default function Confirm() {
   const v = visitById(s, id);
   const me = currentUser(s);
   const [tab, setTab] = useState<Tab>("summary");
-  const [source, setSource] = useState<{
-    ids: string[];
-    title: string;
-    factId?: string;
-    uncId?: string;
-  } | null>(null);
+  const [source, setSource] = useState<{ ids: string[]; title: string } | null>(
+    null,
+  );
   const [answerQ, setAnswerQ] = useState<AnswerItem | null>(null);
   const [answerDraft, setAnswerDraft] = useState("");
   const [reasonFor, setReasonFor] = useState<string | null>(null);
@@ -94,12 +92,16 @@ export default function Confirm() {
   const c = customerById(s, v.customerId);
   const set = setById(s, v.questionSetId);
   const editable = v.status === "pending_confirm";
-  const unviewed = a.facts.filter((f) => !f.viewed);
-  const unresolved = a.uncertainties.filter((u) => !u.resolved);
   const pendingPrefs = a.prefs.filter((p) => p.decision === "pending");
   const optional = a.answers.filter((x) => !x.required);
-  const locked =
-    prog.unhandled.length > 0 || unviewed.length > 0 || !v.customerId;
+  const locked = prog.unhandled.length > 0 || !v.customerId;
+  // 摘要裡有數字(標黃字)時,在最上面提醒一行
+  const summaryHasNum =
+    editable &&
+    [
+      ...Object.values(categoriesOf(v)).flatMap((xs) => (xs || []).map((x) => x.text)),
+      ...(a.profileUpdates || []).map((u) => u.value),
+    ].some(hasNumber);
 
   const upd = (fn: (x: AnalysisResult) => AnalysisResult, countEdit = true) =>
     patchVisit(v.id, (x: Visit) => ({
@@ -115,19 +117,6 @@ export default function Confirm() {
         y.questionId === qid ? { ...y, ...patch } : y,
       ),
     }));
-  /** 看過原文:同一段原文中的黃底項目一併視為已查看 */
-  const markFactViewed = (factId: string) =>
-    upd((x) => {
-      const seg = x.facts.find((f) => f.id === factId)?.sourceSegmentId;
-      return {
-        ...x,
-        facts: x.facts.map((f) =>
-          f.id === factId || (seg && f.sourceSegmentId === seg)
-            ? { ...f, viewed: true }
-            : f,
-        ),
-      };
-    }, false);
   const setTodo = (tid: string, patch: Partial<TodoSuggestion>) =>
     upd((x) => ({
       ...x,
@@ -143,9 +132,7 @@ export default function Confirm() {
     ? "請先選擇客戶"
     : prog.unhandled.length
       ? `還差 ${prog.unhandled.length} 題必答未處理`
-      : unviewed.length
-        ? `還有 ${unviewed.length} 個黃底項目未查看原文`
-        : "";
+      : "";
 
   const sortedRequired = [...a.answers.filter((x) => x.required)].sort(
     (p, q) => Number(isHandled(p)) - Number(isHandled(q)),
@@ -338,7 +325,7 @@ export default function Confirm() {
           {
             value: "summary",
             label: "摘要",
-            badge: unviewed.length + unresolved.length + pendingPrefs.length || undefined,
+            badge: pendingPrefs.length || undefined,
           },
           {
             value: "bank",
@@ -351,48 +338,11 @@ export default function Confirm() {
 
       {tab === "summary" ? (
         <>
-          <VisitKindCard v={v} editable={editable} update={(fn) => upd(fn, false)} />
-          {a.facts.length ? (
-            <Card tone="warn" style={{ marginBottom: SP.md }}>
-              <Txt
-                size={T.small}
-                color={C.text2}
-                style={{ marginBottom: SP.sm }}
-              >
-                請逐一點開核對原文
-              </Txt>
-              <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-                {a.facts.map((f) => (
-                  <FactChip
-                    key={f.id}
-                    label={f.text}
-                    viewed={f.viewed}
-                    onPress={() =>
-                      setSource({
-                        ids: f.sourceSegmentId ? [f.sourceSegmentId] : [],
-                        title: `原文:${f.text}`,
-                        factId: f.id,
-                      })
-                    }
-                  />
-                ))}
-              </View>
-            </Card>
+          {summaryHasNum ? (
+            <Txt size={T.small} color={C.yellow} style={{ marginBottom: SP.sm }}>
+              黃字數字請點開核對原文
+            </Txt>
           ) : null}
-          {unresolved.map((u) => (
-            <Pressable
-              key={u.id}
-              onPress={() =>
-                setSource({
-                  ids: u.sourceSegmentId ? [u.sourceSegmentId] : [],
-                  title: "AI 不確定的內容",
-                  uncId: u.id,
-                })
-              }
-            >
-              <Notice tone="red" icon="warn" text={`AI 不確定:${u.text}`} />
-            </Pressable>
-          ))}
           <ProfileUpdatesCard
             v={v}
             editable={editable}
@@ -629,37 +579,7 @@ export default function Confirm() {
           visit={v}
           segmentIds={source.ids}
           title={source.title}
-          onClose={() => {
-            if (source.factId) markFactViewed(source.factId);
-            setSource(null);
-          }}
-          footer={
-            source.uncId && editable ? (
-              <Button
-                title="已核對,內容無誤"
-                onPress={() => {
-                  upd(
-                    (x) => ({
-                      ...x,
-                      uncertainties: x.uncertainties.map((u) =>
-                        u.id === source.uncId ? { ...u, resolved: true } : u,
-                      ),
-                    }),
-                    false,
-                  );
-                  setSource(null);
-                }}
-              />
-            ) : source.factId ? (
-              <Button
-                title="已核對"
-                onPress={() => {
-                  if (source.factId) markFactViewed(source.factId);
-                  setSource(null);
-                }}
-              />
-            ) : undefined
-          }
+          onClose={() => setSource(null)}
         />
       ) : null}
 
@@ -847,9 +767,12 @@ function AnswerRow({
       </Row>
       <Txt weight="600">{q?.text}</Txt>
       {item.answer ? (
-        <Txt size={T.small} color={C.text2} style={{ marginTop: 4 }}>
-          {item.answer}
-        </Txt>
+        <NumText
+          size={T.small}
+          color={C.text2}
+          style={{ marginTop: 4 }}
+          text={item.answer}
+        />
       ) : null}
       {item.status === "partial" && item.missing ? (
         <Txt size={T.small} color={C.yellow} style={{ marginTop: 4 }}>

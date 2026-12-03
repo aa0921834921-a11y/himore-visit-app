@@ -62,23 +62,25 @@ export function ChatView({
             ),
           )}
         </ScrollView>
-        {/* 建議問題:點一下直接送出 */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.suggest} keyboardShouldPersistTaps="handled">
-          {(chat.msgs.length ? suggestions : []).map((q) => (
-            <Pressable
-              key={q}
-              onPress={() => sendMessage(q.replace('某客戶', '').trim())}
-              disabled={chat.busy}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.sugChip, { opacity: chat.busy ? 0.5 : pressed ? 0.7 : 1 }]}
-            >
-              <Capsule3 l={LIST.chipTL} m={LIST.chipTM} r={LIST.chipTR} cap={18} />
-              <Txt size={T.small} weight="700" color="#CFF7FA">
-                {q}
-              </Txt>
-            </Pressable>
-          ))}
-        </ScrollView>
+        {/* 建議問題:點一下直接送出;排不下就換行(橫向捲動在電腦上會被切掉一半) */}
+        {chat.msgs.length ? (
+          <View style={styles.suggest}>
+            {suggestions.map((q) => (
+              <Pressable
+                key={q}
+                onPress={() => sendMessage(q.replace('某客戶', '').trim())}
+                disabled={chat.busy}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.sugChip, { opacity: chat.busy ? 0.5 : pressed ? 0.7 : 1 }]}
+              >
+                <Capsule3 l={LIST.chipTL} m={LIST.chipTM} r={LIST.chipTR} cap={18} />
+                <Txt size={T.small} weight="700" color="#CFF7FA">
+                  {q}
+                </Txt>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <InputBar busy={chat.busy} bottomPad={bottomPad} admin={!!isAdmin} />
         <Sheet visible={!!full} onClose={() => setFull(null)} title={full?.title} center maxHeight="88%">
           <Txt style={{ lineHeight: 24 }}>
@@ -682,7 +684,7 @@ const styles = StyleSheet.create({
   vsepS: { width: 1, height: 22, backgroundColor: 'rgba(0,229,255,0.35)' },
   cfRow: { flexDirection: 'row', gap: 12, paddingVertical: 10, alignItems: 'flex-start' },
   example: { height: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 22, gap: 10 },
-  suggest: { paddingHorizontal: SP.lg, paddingVertical: 6, gap: 8 },
+  suggest: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: SP.lg, paddingVertical: 6, gap: 8 },
   sugChip: { height: 36, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
   inputWrap: { paddingHorizontal: SP.md, paddingTop: 4 },
   inputBar: { height: 58, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 7, gap: 8 },

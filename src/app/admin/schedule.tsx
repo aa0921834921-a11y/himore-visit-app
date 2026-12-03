@@ -330,7 +330,7 @@ export default function AdminCalendar() {
                   ))}
                   {gaps.map(([g0, g1]) => (
                     <View key={g0} style={[styles.gap, { left: px(g0) + 2, width: px(g1) - px(g0) - 4 }]}>
-                      <Image source={CAL.stripe} resizeMode="repeat" style={[StyleSheet.absoluteFill, { opacity: 0.35 }]} />
+                      <Image source={CAL.stripe} resizeMode="repeat" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: 0.35 }]} />
                       <View
                         style={{
                           flex: 1,
@@ -373,7 +373,8 @@ export default function AdminCalendar() {
                   justifyContent: 'center',
                 }}
               >
-                <Image source={CAL.now} style={StyleSheet.absoluteFill} resizeMode="stretch" />
+                {/* 網頁版的 Image 只給 absoluteFill 會用圖片原尺寸(200×71)畫,要明確給寬高 */}
+                <Image source={CAL.now} style={{ position: 'absolute', left: 0, top: 0, width: 80, height: 80 / CAL.nowRatio }} resizeMode="stretch" />
                 <Txt size={T.tiny + 1} weight="800" color="#FFFFFF" style={{ marginTop: -4 }}>
                   {toHm(nowM)}
                 </Txt>
@@ -663,7 +664,7 @@ export default function AdminCalendar() {
                     borderColor: 'rgba(0,229,255,0.3)',
                   }}
                 >
-                  <Image source={CAL.stripe} resizeMode="repeat" style={[StyleSheet.absoluteFill, { opacity: 0.5 }]} />
+                  <Image source={CAL.stripe} resizeMode="repeat" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: 0.5 }]} />
                 </View>
                 <Txt size={T.small} color={C.text2}>
                   空檔

@@ -138,7 +138,8 @@ export function buildVisitReport(s: AppState, v: Visit): VisitReport {
   };
 }
 
-export function reportToText(r: VisitReport): string {
+/** visitKind:是否列出「拜訪類別」(有效/一般拜訪只在後台使用,業務端不顯示) */
+export function reportToText(r: VisitReport, opts: { visitKind?: boolean } = {}): string {
   const L: string[] = [];
   const kv = (k: string, val?: string) => L.push(`  ${k}:${val || '—'}`);
   L.push(`【拜訪報告】${r.customer.name || '未指定客戶'}(${r.customer.code || '—'})`);
@@ -177,8 +178,10 @@ export function reportToText(r: VisitReport): string {
   L.push(`問題蒐集狀況:已蒐集 ${r.coverage.collected} / ${r.coverage.total},未蒐集 ${r.coverage.missing}(必答 ${r.coverage.missingRequired})`);
   r.questions.forEach((q) => L.push(`  ${q.status === 'uncovered' ? '✗' : '✓'} ${q.code} ${q.text}${q.required ? '[必答]' : ''}:${q.answer || q.statusLabel}${q.reason ? `(${q.reason})` : ''}`));
   L.push('');
-  L.push(`拜訪類別:${r.visitKind.label}${r.visitKind.generalNotes.length ? `(${r.visitKind.generalNotes.join('、')})` : ''}`);
-  L.push('');
+  if (opts.visitKind !== false) {
+    L.push(`拜訪類別:${r.visitKind.label}${r.visitKind.generalNotes.length ? `(${r.visitKind.generalNotes.join('、')})` : ''}`);
+    L.push('');
+  }
   L.push('拜訪摘要|七大資訊分類');
   r.categories.forEach((c, i) => {
     L.push(`  ${String(i + 1).padStart(2, '0')} ${c.title}`);

@@ -153,7 +153,7 @@ export function visitDigest(s: AppState, v: Visit, tag: string, opts: { transcri
   if (todos.length) L.push(`待辦:${join(todos.map((t) => `${t.content}${t.due ? `(${t.due})` : ''}`))}`);
   const sups = (v.raw.supplements || []).map((x) => x.text).filter(Boolean);
   if (sups.length) L.push(`業務補充:${join(sups)}`);
-  if (v.ai?.generalNotes?.length) L.push(`一般拜訪說明:${join(v.ai.generalNotes)}`);
+  if (v.ai?.generalNotes?.length) L.push(`接洽情況:${join(v.ai.generalNotes)}`);
   if (v.review?.comment) L.push(`主管審閱意見:${v.review.comment}`);
   let out = L.join('\n');
   if (opts.max && out.length > opts.max) out = truncate(out, opts.max);

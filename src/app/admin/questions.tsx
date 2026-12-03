@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { PageTitle, Panel, useWide } from '../../components/admin';
-import { Button, Chip, Field, IconButton, ListRow, Row, Segmented, Toggle, Txt } from '../../components/ui';
+import { Button, Chip, Field, Icon, IconButton, ListRow, Row, Segmented, Toggle, Txt } from '../../components/ui';
 import { Sheet } from '../../components/Sheet';
 import { confirmDialog, promptDialog } from '../../components/Dialog';
 import { C, R, SP, T } from '../../theme';
 import { useAppState } from '../../store/store';
 import { customerById, questionById } from '../../store/selectors';
 import { setDefaultFirstVisit, upsertQuestion, upsertQuestionSet } from '../../store/actions';
-import type { Question } from '../../types';
+import type { Question, QuestionSet } from '../../types';
 
 // B2 題庫與題組(T-B2-04~T-B2-16):新增、編輯、停用題目;設定必答或選答;題目分類最多一層
 export default function AdminQuestions() {
@@ -25,6 +25,11 @@ export default function AdminQuestions() {
   const cats = useMemo(() => ['全部分類', ...Array.from(new Set(s.questions.map((q) => q.category)))], [s.questions]);
   const qs = s.questions.filter((q) => cat === '全部分類' || q.category === cat);
   const set = s.questionSets.find((x) => x.id === setId);
+
+  const editNote = async (qs0: QuestionSet) => {
+    const t = await promptDialog({ title: '給業務的訪談重點', initial: qs0.note, multiline: true, placeholder: '例:第一次拜訪先了解設備現況,不急著報價' });
+    if (t !== null) upsertQuestionSet({ ...qs0, note: t.trim() || undefined });
+  };
 
   const openQ = (q: Question | 'new') => {
     setEditQ(q);
@@ -103,8 +108,8 @@ export default function AdminQuestions() {
       </Row>
       {set ? (
         <>
-          <Row style={{ justifyContent: 'space-between', marginBottom: SP.sm }}>
-            <View>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SP.sm }}>
+            <View style={{ flex: 1 }}>
               <Txt size={T.h3} weight="700">
                 題組:{set.name}
               </Txt>
@@ -127,16 +132,17 @@ export default function AdminQuestions() {
             ) : (
               <Chip label="設為初次拜訪預設模板" tone="gray" icon="star" onPress={() => setDefaultFirstVisit(set.id)} />
             )}
-            <Chip
-              label={set.note ? `訪談重點:${set.note}` : '+訪談重點'}
-              tone="gray"
-              icon="edit"
-              onPress={async () => {
-                const t = await promptDialog({ title: '給業務的訪談重點', initial: set.note, multiline: true, placeholder: '例:第一次拜訪先了解設備現況,不急著報價' });
-                if (t !== null) upsertQuestionSet({ ...set, note: t.trim() || undefined });
-              }}
-            />
+            {!set.note ? <Chip label="+訪談重點" tone="gray" icon="edit" onPress={() => editNote(set)} /> : null}
           </Row>
+          {/* 訪談重點常常很長:用可換行的框,不用單行標籤(否則文字會跑出框外) */}
+          {set.note ? (
+            <Pressable onPress={() => editNote(set)} accessibilityRole="button" style={({ pressed }) => [styles.note, pressed && { opacity: 0.8 }]}>
+              <Icon name="edit" size={13} color="#B9C6CB" style={{ marginTop: 3 }} />
+              <Txt size={T.small} color="#B9C6CB" style={{ flex: 1 }}>
+                訪談重點:{set.note}
+              </Txt>
+            </Pressable>
+          ) : null}
           {set.items.map((it, i) => {
             const q = questionById(s, it.questionId);
             return (
@@ -237,4 +243,5 @@ export default function AdminQuestions() {
 const styles = StyleSheet.create({
   qRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: SP.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.lineSoft, gap: SP.md },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: SP.sm, paddingVertical: SP.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.lineSoft, borderRadius: R.sm },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, borderWidth: 1, borderColor: 'rgba(138,155,162,0.6)', backgroundColor: C.metalDim, borderRadius: R.md, paddingVertical: 8, paddingHorizontal: 12, marginBottom: SP.sm },
 });

@@ -6,11 +6,13 @@ import { C, R, SP, T } from '../theme';
 import { CATEGORIES, FIELD_LABEL, GENERAL_NOTES, INFO_STATUS_LABEL, TARGET_LABEL } from '../store/options';
 import { categoriesOf, visitKindOf } from '../store/selectors';
 import { CorrectionNote } from './CorrectionNote';
+import { NumText } from './NumText';
 import { isAcceptedUpdate } from '../store/actions';
 import { uid } from '../lib/util';
 import type { AnalysisResult, CategoryItem, CategoryKey, InfoStatus, ProfileUpdate, UpdateTarget, Visit } from '../types';
 
-// 確認頁「摘要」用的三個區塊:有效/一般拜訪、七大資訊分類、客戶資料更新建議。拜訪詳情與主管審閱以唯讀方式共用。
+// 確認頁「摘要」用的區塊:七大資訊分類、客戶資料更新建議(拜訪詳情與主管審閱以唯讀方式共用);
+// 有效/一般拜訪只在後台主管審閱顯示,業務端不顯示。
 
 type Update = (fn: (a: AnalysisResult) => AnalysisResult) => void;
 type OpenSource = (ids: string[], title: string) => void;
@@ -116,7 +118,7 @@ export function CategoryList({ v, editable, update, onSource, compact }: { v: Vi
             {items.length ? (
               items.map((it) => (
                 <Pressable key={it.id} onPress={() => setEdit({ key: cat.key, item: it })} style={({ pressed }) => [styles.item, pressed && { opacity: 0.8 }]}>
-                  <Txt size={T.small}>{it.text}</Txt>
+                  <NumText size={T.small} text={it.text} highlight={editable} />
                   <CorrectionNote v={v} text={it.text} />
                   {it.aspect || it.infoTime || it.status !== 'explicit' ? (
                     <Row style={{ flexWrap: 'wrap', marginTop: 4 }} gap={4}>
@@ -253,13 +255,52 @@ function ItemSheet({
   );
 }
 
+type MachineInfo = NonNullable<ProfileUpdate['machine']>;
+type ContactInfo = NonNullable<ProfileUpdate['contact']>;
+type UpdForm = Record<string, string>;
+
+const machineText = (m: MachineInfo) => [m.brand, m.tonnage ? `${m.tonnage} 噸` : '', m.qty ? `× ${m.qty} 台` : ''].filter(Boolean).join(' ');
+const contactText = (ct: ContactInfo) => {
+  const sub = [ct.title, ct.department].filter((x) => x && !ct.name.includes(x)).join('/');
+  return `${ct.name}${sub ? `(${sub})` : ''}`;
+};
+/** 聯絡人顯示文字以外的細節(電話、Email 等),讓數字也看得到、核對得到 */
+const contactExtra = (u: ProfileUpdate) => (u.contact ? [u.contact.title, u.contact.department, u.contact.phone, u.contact.email].filter((x): x is string => !!x && !u.value.includes(x)).join('|') : '');
+
+const formOf = (u: ProfileUpdate): UpdForm =>
+  u.field === 'machine'
+    ? { brand: u.machine?.brand || '', tonnage: u.machine?.tonnage || '', qty: u.machine?.qty ? String(u.machine.qty) : '' }
+    : u.field === 'contact'
+      ? { name: u.contact?.name || u.value, title: u.contact?.title || '', department: u.contact?.department || '', phone: u.contact?.phone || '', email: u.contact?.email || '' }
+      : { value: u.value };
+
+/** 修改後的內容;射出機、聯絡人連同結構化欄位一起改(入庫時寫進客戶檔案用的是結構化欄位) */
+function patchOf(u: ProfileUpdate, f: UpdForm): Partial<ProfileUpdate> | null {
+  const t = (k: string) => (f[k] || '').trim();
+  if (u.field === 'machine') {
+    const machine: MachineInfo = { brand: t('brand') || undefined, tonnage: t('tonnage').replace(/[^\d.]/g, '') || undefined, qty: Number(t('qty').replace(/\D/g, '')) || undefined };
+    return machine.brand || machine.tonnage ? { machine, value: machineText(machine) } : null;
+  }
+  if (u.field === 'contact') {
+    if (!t('name')) return null;
+    const contact: ContactInfo = { ...u.contact, name: t('name'), title: t('title') || undefined, department: t('department') || undefined, phone: t('phone') || undefined, email: t('email') || undefined };
+    return { contact, value: contactText(contact) };
+  }
+  return t('value') ? { value: t('value') } : null;
+}
+
 /** 客戶資料更新建議:逐筆採用/修改/不採用,入庫時寫進客戶檔案並記錄來源 */
 export function ProfileUpdatesCard({ v, editable, update, onSource }: { v: Visit; editable: boolean; update?: Update; onSource?: OpenSource }) {
   const list = v.ai?.profileUpdates || [];
   const [edit, setEdit] = useState<ProfileUpdate | null>(null);
-  const [draft, setDraft] = useState('');
+  const [form, setForm] = useState<UpdForm>({});
   if (!list.length) return null;
   const set = (id: string, patch: Partial<ProfileUpdate>) => update?.((a) => ({ ...a, profileUpdates: (a.profileUpdates || []).map((u) => (u.id === id ? { ...u, ...patch } : u)) }));
+  const patch = edit ? patchOf(edit, form) : null;
+  const input = (k: string, label: string, extra?: Partial<React.ComponentProps<typeof Field>>) => (
+    <Field label={label} value={form[k] || ''} onChangeText={(x) => setForm((p) => ({ ...p, [k]: x }))} {...extra} />
+  );
+  const quotes = edit ? (v.raw.segments || []).filter((sg) => edit.sourceSegmentIds.includes(sg.id)) : [];
   return (
     <Card style={{ marginBottom: SP.md }} tone="accent">
       <Txt size={T.small} weight="700" color={C.teal} style={{ marginBottom: SP.xs }}>
@@ -267,6 +308,7 @@ export function ProfileUpdatesCard({ v, editable, update, onSource }: { v: Visit
       </Txt>
       {list.map((u) => {
         const on = isAcceptedUpdate(u);
+        const extra = contactExtra(u);
         return (
           <View key={u.id} style={[styles.upd, !on && { opacity: 0.6 }]}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -274,7 +316,8 @@ export function ProfileUpdatesCard({ v, editable, update, onSource }: { v: Visit
                 <Txt size={T.tiny + 1} color={C.text3}>
                   {FIELD_LABEL[u.field]}
                 </Txt>
-                <Txt weight="600">{u.value}</Txt>
+                <NumText weight="600" text={u.value} highlight={editable} />
+                {extra ? <NumText size={T.small} color={C.text2} text={extra} highlight={editable} /> : null}
               </View>
               {u.status !== 'explicit' ? <Chip label={INFO_STATUS_LABEL[u.status]} tone={STATUS_TONE[u.status]} /> : null}
             </Row>
@@ -283,17 +326,15 @@ export function ProfileUpdatesCard({ v, editable, update, onSource }: { v: Visit
                 <>
                   <Chip label={on ? '✓ 採用' : '採用'} tone={on ? 'teal' : 'gray'} onPress={() => set(u.id, { decision: 'accepted' })} />
                   <Chip label={!on ? '✓ 不採用' : '不採用'} tone={!on ? 'red' : 'gray'} onPress={() => set(u.id, { decision: 'rejected' })} />
-                  {u.field !== 'machine' && u.field !== 'contact' ? (
-                    <Chip
-                      label="修改"
-                      tone="gray"
-                      icon="edit"
-                      onPress={() => {
-                        setEdit(u);
-                        setDraft(u.value);
-                      }}
-                    />
-                  ) : null}
+                  <Chip
+                    label="修改"
+                    tone="gray"
+                    icon="edit"
+                    onPress={() => {
+                      setEdit(u);
+                      setForm(formOf(u));
+                    }}
+                  />
                 </>
               ) : (
                 <Chip label={on ? '已採用' : '未採用'} tone={on ? 'teal' : 'gray'} />
@@ -310,15 +351,50 @@ export function ProfileUpdatesCard({ v, editable, update, onSource }: { v: Visit
         footer={
           <Button
             title="修改後採用"
-            disabled={!draft.trim()}
+            disabled={!patch}
             onPress={() => {
-              if (edit) set(edit.id, { value: draft.trim(), decision: 'accepted' });
+              if (edit && patch) set(edit.id, { ...patch, decision: 'accepted' });
               setEdit(null);
             }}
           />
         }
       >
-        <Field label="內容" value={draft} onChangeText={setDraft} />
+        {edit?.field === 'machine' ? (
+          <>
+            {input('brand', '品牌')}
+            <Row gap={SP.md}>
+              <View style={{ flex: 1 }}>{input('tonnage', '噸數', { keyboardType: 'numeric' })}</View>
+              <View style={{ flex: 1 }}>{input('qty', '台數', { keyboardType: 'numeric' })}</View>
+            </Row>
+          </>
+        ) : edit?.field === 'contact' ? (
+          <>
+            {input('name', '姓名')}
+            <Row gap={SP.md}>
+              <View style={{ flex: 1 }}>{input('title', '職稱')}</View>
+              <View style={{ flex: 1 }}>{input('department', '部門')}</View>
+            </Row>
+            {input('phone', '電話', { keyboardType: 'phone-pad' })}
+            {input('email', 'Email', { keyboardType: 'email-address', autoCapitalize: 'none' })}
+          </>
+        ) : (
+          input('value', '內容')
+        )}
+        {quotes.length ? (
+          <>
+            <Txt size={T.small} weight="600" color={C.text2} style={{ marginBottom: 6 }}>
+              來源
+            </Txt>
+            {quotes.map((q) => (
+              <View key={q.id} style={styles.quote}>
+                <Txt size={T.small} color={C.text2}>
+                  {q.speaker ? `${q.speaker}:` : ''}「{q.text}」
+                </Txt>
+              </View>
+            ))}
+            {onSource && edit ? <Button title="開啟原文(可播放錄音)" variant="ghost" small icon="folder" onPress={() => onSource(edit.sourceSegmentIds, `原文:${FIELD_LABEL[edit.field]}`)} /> : null}
+          </>
+        ) : null}
       </Sheet>
     </Card>
   );

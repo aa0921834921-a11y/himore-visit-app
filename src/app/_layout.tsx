@@ -110,6 +110,12 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
       transition: background-color 9999s ease-out 0s;
     }
     input:autofill { background-color: transparent !important; }
+    /* 電腦瀏覽器的捲軸改成細的深色款(Windows 預設的灰色粗捲軸有上下箭頭,會擋到畫面) */
+    * { scrollbar-width: thin; scrollbar-color: rgba(0,229,255,0.28) transparent; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(0,229,255,0.28); border-radius: 3px; }
+    ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
   `;
   document.head.appendChild(css);
 }

@@ -25,7 +25,6 @@ import {
   pendingFollowups,
   purposeOf,
   userById,
-  visitKindOf,
 } from '../../../store/selectors';
 import { addressOf, machinesText, optionsOf } from '../../../store/options';
 import { deletePreference, toggleTodo } from '../../../store/actions';
@@ -119,14 +118,15 @@ function Overview({ c, goto }: { c: Customer; goto: (t: Tab) => void }) {
   const s = useAppState();
   const visits = confirmedVisitsOf(s, c.id);
   const last = lastConfirmedVisit(s, c.id);
-  const lastEffective = visits.find((v) => visitKindOf(v) === 'effective');
+  // 最近一次有具體內容的拜訪(只有寒暄、未遇窗口的拜訪沒有分類內容)
+  const lastWithInfo = visits.find((v) => Object.values(categoriesOf(v)).some((xs) => xs?.length));
   const todos = openTodosOfCustomer(s, c.id);
   const follow = pendingFollowups(s, c.id);
   const avoid = avoidItems(s, c.id);
   const prefs = s.preferences.filter((p) => p.customerId === c.id);
   const me = currentUser(s);
   const [plan, setPlan] = useState(false);
-  const need = categoriesOf(lastEffective).c2?.[0];
+  const need = categoriesOf(lastWithInfo).c2?.[0];
 
   const summary = [
     { k: '產品/市場', v: [...(c.products || []), ...(c.markets || [])].join('、') || industriesOf(c).join('、') },
@@ -140,7 +140,7 @@ function Overview({ c, goto }: { c: Customer; goto: (t: Tab) => void }) {
   ];
   const likes = prefs.filter((p) => p.type !== 'avoid');
   const changes: string[] = [];
-  if (last) changes.push(`最近拜訪:${fmtShortDate(last.visitAt)} ${purposeOf(last, s) || (visitKindOf(last) === 'general' ? '一般拜訪' : '')}`);
+  if (last) changes.push(`最近拜訪:${fmtShortDate(last.visitAt)}${purposeOf(last, s) ? ` ${purposeOf(last, s)}` : ''}`);
   const possible = visits.flatMap((v) => Object.values(categoriesOf(v)).flat()).find((x) => x && x.status === 'possible');
   if (possible) changes.push(`${possible.text}(可能)`);
   const src = Object.entries(c.fieldSources || {}).sort((a, b) => b[1].at.localeCompare(a[1].at))[0];
@@ -382,29 +382,24 @@ function Sec({ no, title, children }: { no: string; title: string; children: Rea
   );
 }
 
-/** 拜訪紀錄:有效與一般拜訪全部保留 */
+/** 拜訪紀錄:已入庫的拜訪全部列出 */
 function Visits({ c }: { c: Customer }) {
   const s = useAppState();
   const visits = confirmedVisitsOf(s, c.id);
-  const eff = visits.filter((v) => visitKindOf(v) === 'effective').length;
   if (!visits.length) return <EmptyState text="尚無已入庫的拜訪紀錄" />;
   return (
     <>
       <Txt size={T.small} color={C.text2} style={{ marginBottom: SP.sm }}>
-        共 {visits.length} 次:有效拜訪 {eff} 次、一般拜訪 {visits.length - eff} 次
+        共 {visits.length} 次拜訪
       </Txt>
       {visits.map((v) => {
-        const kind = visitKindOf(v);
         const cats = categoriesOf(v);
-        const line = kind === 'general' ? (v.ai?.generalNotes || []).join('、') || '一般接洽' : cats.c2?.[0]?.text || cats.c1?.[0]?.text || '';
+        const line = cats.c2?.[0]?.text || cats.c1?.[0]?.text || '';
         return (
           <GlassFrame key={v.id} kind="row" padding={14} style={{ marginBottom: SP.md }} onPress={() => router.push(`/visit/${v.id}`)}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Txt weight="700">
-                {fmtDate(v.visitAt)}・{v.visitType}
-              </Txt>
-              <Chip label={kind === 'effective' ? '有效拜訪' : '一般拜訪'} tone={kind === 'effective' ? 'teal' : 'yellow'} />
-            </Row>
+            <Txt weight="700">
+              {fmtDate(v.visitAt)}・{v.visitType}
+            </Txt>
             <Txt size={T.small} color={C.text2}>
               {userById(s, v.salesId)?.name}
               {purposeOf(v, s) ? `|目的:${purposeOf(v, s)}` : ''}

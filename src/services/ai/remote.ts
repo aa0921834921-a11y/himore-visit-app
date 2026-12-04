@@ -25,6 +25,7 @@ import type {
 } from "../../types";
 import type { AiService, AnalyzeInput, TranscribeInput } from "./types";
 import { GENERAL_NOTES, machinesText, normalizeProfileUpdates } from "../../store/options";
+import { loadBlob } from "../files";
 
 // 本機 AI 伺服器(local-ai-server/server.py):
 //   語音轉文字 Breeze ASR、照片/檔案抽字、Ollama 開源語言模型分析。
@@ -172,7 +173,7 @@ async function fileForm(
   if (Platform.OS === "web") {
     let blob: Blob;
     try {
-      blob = await (await fetch(uri)).blob();
+      blob = await loadBlob(uri);
     } catch {
       // 網頁匯入的檔案只在這次開啟期間有效:重新整理或關掉分頁後就讀不到了
       throw new Error(

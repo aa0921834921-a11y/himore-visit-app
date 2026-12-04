@@ -14,7 +14,11 @@ function recordingsDir(): Directory {
 
 /** 把錄音暫存檔搬到 App 文件夾,回傳新位置 */
 export function persistAudio(tempUri: string, name: string): string {
-  if (isWeb || !tempUri) return tempUri;
+  if (isWeb) {
+    stashWebBlob(tempUri);
+    return tempUri;
+  }
+  if (!tempUri) return tempUri;
   try {
     const src = new File(tempUri);
     const ext = src.extension || ".m4a";
@@ -101,7 +105,11 @@ export function cleanupExpiredAudio() {
 
 /** 照片、檔案:複製到 App 文件夾(網頁版保留瀏覽器暫存網址,重新整理後無法開啟) */
 export function persistAttachment(uri: string, name: string): string {
-  if (isWeb || !uri) return uri;
+  if (isWeb) {
+    stashWebBlob(uri);
+    return uri;
+  }
+  if (!uri) return uri;
   try {
     const dir = new Directory(Paths.document, "attachments");
     if (!dir.exists) dir.create({ intermediates: true });
@@ -165,4 +173,70 @@ export async function readTextFile(uri: string): Promise<string> {
   if (Platform.OS === 'web') t = await (await fetch(uri)).text();
   else t = await new File(uri).text();
   return t.replace(/^﻿/, '').trim();
+}
+
+// ---------------------------------------------------------------- 網頁版:選的檔案另存一份在瀏覽器資料庫
+// iPhone Safari 在選檔、錄影或記憶體吃緊時會把網頁重新載入,原本的暫存網址(blob:)就失效,
+// 錄音和附件會「看得到名字卻上傳不了」。所以選好的檔案另外存進 IndexedDB,讀不到暫存網址時改從這裡拿。
+
+const IDB_NAME = 'himore-files';
+const IDB_STORE = 'blobs';
+const KEEP_DAYS = 7;
+
+function idb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbDo<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await idb();
+  return new Promise<T>((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, mode);
+    const r = fn(tx.objectStore(IDB_STORE));
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+
+/** 把網頁暫存網址的檔案另存到 IndexedDB(背景執行,失敗不影響使用) */
+export function stashWebBlob(uri?: string) {
+  if (!isWeb || !uri || !uri.startsWith('blob:') || typeof indexedDB === 'undefined') return;
+  fetch(uri)
+    .then((r) => r.blob())
+    .then((blob) => idbDo('readwrite', (s) => s.put({ blob, at: Date.now() }, uri)))
+    .catch(() => {});
+}
+
+/** 讀檔案內容:先用暫存網址,失效時改從 IndexedDB 拿(網頁重新載入後也讀得到) */
+export async function loadBlob(uri: string): Promise<Blob> {
+  try {
+    return await (await fetch(uri)).blob();
+  } catch (e) {
+    if (!isWeb || typeof indexedDB === 'undefined') throw e;
+    const rec = (await idbDo('readonly', (s) => s.get(uri))) as { blob: Blob } | undefined;
+    if (rec?.blob) return rec.blob;
+    throw e;
+  }
+}
+
+/** 清掉 7 天前另存的檔案 */
+export function cleanupWebBlobs() {
+  if (!isWeb || typeof indexedDB === 'undefined') return;
+  const limit = Date.now() - KEEP_DAYS * 86400000;
+  idb()
+    .then((db) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const req = tx.objectStore(IDB_STORE).openCursor();
+      req.onsuccess = () => {
+        const cur = req.result;
+        if (!cur) return;
+        if (!(cur.value?.at > limit)) cur.delete();
+        cur.continue();
+      };
+    })
+    .catch(() => {});
 }

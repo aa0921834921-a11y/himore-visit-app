@@ -15,7 +15,7 @@ import {
 import { IntroSplash } from "../components/IntroSplash";
 import { resumeAll } from "../services/processing";
 import { initSync, loadSyncMeta, syncSoon } from "../services/sync";
-import { cleanupExpiredAudio } from "../services/files";
+import { cleanupExpiredAudio, cleanupWebBlobs } from "../services/files";
 import { DialogHost } from "../components/Dialog";
 import { ToastHost } from "../components/ToastHost";
 import { PageLoader } from "../components/Loader";
@@ -148,6 +148,7 @@ export default function RootLayout() {
       .then(async () => {
         await initSync(); // 中央資料伺服器:載入登入狀態、開始背景同步
         cleanupExpiredAudio();
+        cleanupWebBlobs();
         resumeAll();
         SplashScreen.hideAsync().catch(() => {});
       });

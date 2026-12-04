@@ -6,11 +6,8 @@ import * as DocumentPicker from "expo-document-picker";
 import { Header, Screen } from "../../../components/Screen";
 import {
   Button,
-  Card,
-  Chip,
   Field,
   IconButton,
-  Row,
   SectionTitle,
   Txt,
 } from "../../../components/ui";
@@ -255,20 +252,32 @@ export default function SupplementScreen() {
         <>
           <SectionTitle title={`後補內容(${supplements.length})`} />
           {supplements.map((sp) => (
-            <Card key={sp.id} style={{ marginBottom: SP.sm }}>
-              <Row style={{ justifyContent: "space-between" }}>
-                <Chip
-                  label={
-                    sp.kind === "text"
-                      ? "補充文字"
-                      : `補充口述${sp.durationMs ? ` ${fmtClock(sp.durationMs).slice(3)}` : ""}`
-                  }
-                  tone="teal"
-                />
+            <GlassFrame key={sp.id} kind="row" padding={12} style={{ marginBottom: SP.sm }}>
+              <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
+                <Image source={sp.kind === "text" ? FLOW.supText : FLOW.supMic} style={{ width: 40, height: 40 }} />
+                <View style={styles.vsep} />
+                <View style={{ flex: 1 }}>
+                  <OrangeChip
+                    label={
+                      sp.kind === "text"
+                        ? "補充文字"
+                        : `補充口述${sp.durationMs ? ` ${fmtClock(sp.durationMs).slice(3)}` : ""}`
+                    }
+                  />
+                  {sp.text ? (
+                    <Txt size={T.small} style={{ marginTop: 6 }} numberOfLines={6}>
+                      {sp.text}
+                    </Txt>
+                  ) : (
+                    <Txt size={T.small} color={C.text3} style={{ marginTop: 6 }}>
+                      (錄音)
+                    </Txt>
+                  )}
+                </View>
                 <IconButton
                   name="trash"
-                  size={16}
-                  color={C.text3}
+                  size={18}
+                  color={C.text2}
                   label="刪除"
                   onPress={() =>
                     patchRaw(v.id, {
@@ -276,17 +285,8 @@ export default function SupplementScreen() {
                     })
                   }
                 />
-              </Row>
-              {sp.text ? (
-                <Txt size={T.small} style={{ marginTop: 4 }}>
-                  {sp.text}
-                </Txt>
-              ) : (
-                <Txt size={T.small} color={C.text3} style={{ marginTop: 4 }}>
-                  (錄音)
-                </Txt>
-              )}
-            </Card>
+              </View>
+            </GlassFrame>
           ))}
         </>
       ) : null}
@@ -371,7 +371,7 @@ export default function SupplementScreen() {
             onPress={async () => {
               try {
                 const r = await DocumentPicker.getDocumentAsync({
-                  type: ["text/plain", ".txt", "public.plain-text"],
+                  type: ["text/plain", ".txt"],
                   copyToCacheDirectory: true,
                 });
                 if (r.canceled || !r.assets?.[0]) return;
@@ -399,4 +399,5 @@ const styles = StyleSheet.create({
   action: { width: "31.5%", flexGrow: 1, height: 104 },
   actionIn: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 8 },
   glow: { position: "absolute", right: 0, bottom: 0, width: 160, height: 110 },
+  vsep: { width: 1, height: 36, backgroundColor: "rgba(0,229,255,0.35)", marginHorizontal: SP.md },
 });

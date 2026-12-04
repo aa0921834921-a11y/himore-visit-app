@@ -8,6 +8,17 @@ import type { Attachment, Visit } from '../types';
 import { exportZipUrl, isActive as syncActive, mediaUri } from '../services/sync';
 import { showToast } from '../store/store';
 import { fmtBytes } from '../services/files';
+import { GlassFrame } from './GlassFrame';
+import { DarkChip } from './ListUI';
+import { FLOW } from '../assets';
+
+/** 檔案類型圖示(GPT 素材):錄音、文字/文件、其他 */
+function fileIcon(f: Attachment) {
+  const n = f.name.toLowerCase();
+  if (f.mimeType?.startsWith('audio/') || /\.(m4a|mp3|wav|aac|webm|ogg)$/.test(n)) return FLOW.supMic;
+  if (f.mimeType?.startsWith('text/') || /\.(txt|docx?|pdf|xlsx?|csv|pptx?)$/.test(n)) return FLOW.supText;
+  return FLOW.supUpload;
+}
 
 export async function openAttachment(a: Attachment) {
   try {
@@ -48,20 +59,19 @@ export function AttachmentList({ items: raw, onRemove, visit }: { items: Attachm
         </View>
       ) : null}
       {files.map((f) => (
-        <Pressable key={f.id} onPress={() => openAttachment(f)} style={styles.file}>
-          <Icon name="attach" size={20} color={C.teal} />
-          <View style={{ flex: 1, marginLeft: SP.sm }}>
-            <Txt size={T.small} weight="600" numberOfLines={1}>
-              {f.name}
-            </Txt>
-            {f.size ? (
-              <Txt size={T.tiny + 1} color={C.text3}>
-                {fmtBytes(f.size)}
+        <GlassFrame key={f.id} kind="row" padding={12} style={{ marginBottom: SP.sm }} onPress={() => openAttachment(f)}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Image source={fileIcon(f)} style={{ width: 40, height: 40 }} />
+            <View style={styles.vsep} />
+            <View style={{ flex: 1 }}>
+              <Txt weight="700" numberOfLines={1}>
+                {f.name}
               </Txt>
-            ) : null}
+              {f.size ? <DarkChip label={fmtBytes(f.size)} style={{ alignSelf: 'flex-start', marginTop: 4 }} /> : null}
+            </View>
+            {onRemove ? <IconButton name="trash" size={18} color={C.text2} label="移除檔案" onPress={() => onRemove(f.id)} /> : null}
           </View>
-          {onRemove ? <IconButton name="trash" size={16} color={C.text3} label="移除檔案" onPress={() => onRemove(f.id)} /> : null}
-        </Pressable>
+        </GlassFrame>
       ))}
     </View>
   );
@@ -71,6 +81,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.sm, marginBottom: SP.sm },
   thumb: { width: 92, height: 92, borderRadius: R.md, overflow: 'hidden', backgroundColor: C.surface2, borderWidth: 1, borderColor: C.line },
   remove: { position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center' },
+  vsep: { width: 1, height: 36, backgroundColor: 'rgba(0,229,255,0.35)', marginHorizontal: SP.md },
   file: {
     flexDirection: 'row',
     alignItems: 'center',

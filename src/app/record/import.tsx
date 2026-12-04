@@ -1,17 +1,12 @@
 import React, { useState } from "react";
-import { View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import { Header, Screen } from "../../components/Screen";
-import {
-  Button,
-  Card,
-  Checkbox,
-  Icon,
-  Notice,
-  Row,
-  Txt,
-} from "../../components/ui";
+import { Button, Notice, Txt } from "../../components/ui";
+import { GlassFrame } from "../../components/GlassFrame";
+import { BigOrangeButton, DarkChip, OrangeChip } from "../../components/ListUI";
+import { CTL, FLOW, LIST } from "../../assets";
 import { alertDialog, confirmDialog } from "../../components/Dialog";
 import { useLeaveGuard } from "../../lib/nav";
 import { C, SP, T } from "../../theme";
@@ -100,41 +95,52 @@ export default function ImportRecording() {
         />
       }
     >
-      <View style={{ height: SP.lg }} />
-      {file ? (
-        <Card>
-          <Row>
-            <Icon name="mic" size={24} color={C.teal} />
-            <View style={{ flex: 1 }}>
-              <Txt weight="700" numberOfLines={1}>
-                {file.name}
-              </Txt>
-              <Txt size={T.small} color={C.text2}>
-                {[
-                  file.durationMs ? `長度 ${fmtClock(file.durationMs)}` : "",
-                  file.size ? fmtBytes(file.size) : "",
-                ]
-                  .filter(Boolean)
-                  .join("・")}
-              </Txt>
+      {/* 錄音檔:用補充資料同一組 GPT 玻璃框與圖示 */}
+      <GlassFrame
+        kind="big"
+        padding={16}
+        style={{ marginTop: SP.lg }}
+        overlay={<Image source={LIST.glowBR} style={styles.glow} resizeMode="stretch" pointerEvents="none" />}
+      >
+        {file ? (
+          <>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <Image source={FLOW.supFolder} style={{ width: 64, height: 64 }} />
+              <View style={{ flex: 1, marginLeft: SP.md }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Image source={FLOW.icCheckCircle} style={{ width: 20, height: 20 }} />
+                  <Txt size={T.small} weight="800" color={C.teal}>
+                    已選擇錄音檔
+                  </Txt>
+                </View>
+                <Txt size={T.h3} weight="800" numberOfLines={1} style={{ marginTop: 4 }}>
+                  {file.name}
+                </Txt>
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+                  {file.durationMs ? <DarkChip label={`長度 ${fmtClock(file.durationMs)}`} /> : null}
+                  {file.size ? <DarkChip label={fmtBytes(file.size)} /> : null}
+                </View>
+              </View>
             </View>
-          </Row>
-          <Button
-            title="重新選擇"
-            small
-            variant="ghost"
-            onPress={pick}
-            style={{ marginTop: SP.sm }}
-          />
-        </Card>
-      ) : (
-        <Button
-          title="選擇錄音檔"
-          icon="attach"
-          loading={busy}
-          onPress={pick}
-        />
-      )}
+            <Pressable onPress={pick} style={styles.repick} accessibilityRole="button" hitSlop={6}>
+              <OrangeChip label="重新選擇" />
+            </Pressable>
+          </>
+        ) : (
+          <View style={{ alignItems: "center", paddingVertical: SP.md }}>
+            <Image source={FLOW.supUpload} style={{ width: 96, height: 96 }} />
+            <Txt size={T.h3} weight="800" style={{ marginTop: SP.sm }}>
+              選擇拜訪錄音檔
+            </Txt>
+            <Txt size={T.small} color={C.text2} style={{ marginTop: 4, marginBottom: SP.md, textAlign: "center" }}>
+              支援 m4a、mp3、wav、aac,單檔 95MB 以內
+            </Txt>
+            <View style={{ alignSelf: "stretch" }}>
+              <BigOrangeButton title={busy ? "讀取中…" : "選擇錄音檔"} onPress={pick} disabled={busy} />
+            </View>
+          </View>
+        )}
+      </GlassFrame>
       {tooBig ? (
         <Notice
           tone="red"
@@ -142,14 +148,28 @@ export default function ImportRecording() {
         />
       ) : null}
 
-      <View style={{ height: SP.lg }} />
-      <Card>
-        <Checkbox
-          checked={consent}
-          onPress={() => setConsent(!consent)}
-          label="錄音前已取得客戶同意"
-        />
-      </Card>
+      {/* 錄音同意:跟錄音同意聲明頁同一個圖示 */}
+      <Pressable onPress={() => setConsent(!consent)} accessibilityRole="checkbox" accessibilityState={{ checked: consent }} style={{ marginTop: SP.lg }}>
+        <GlassFrame kind="row" padding={14}>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Image source={FLOW.recConsent} style={{ width: 44, height: 44 }} />
+            <View style={styles.vsep} />
+            <View style={{ flex: 1 }}>
+              <Txt weight="800">錄音前已取得客戶同意</Txt>
+              <Txt size={T.tiny + 1} color={C.text2} style={{ marginTop: 2 }}>
+                勾選後會記錄同意時間與操作人
+              </Txt>
+            </View>
+            <Image source={consent ? CTL.checkboxOn : CTL.checkboxOff} style={{ width: 30, height: 30 }} />
+          </View>
+        </GlassFrame>
+      </Pressable>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  glow: { position: "absolute", right: -4, bottom: -7, width: 200, height: 200 * (247 / 600), opacity: 0.9 },
+  vsep: { width: 1, height: 40, backgroundColor: "rgba(0,229,255,0.35)", marginHorizontal: SP.md },
+  repick: { alignSelf: "flex-end", marginTop: SP.md },
+});

@@ -265,8 +265,10 @@ export default function SupplementScreen() {
                     }
                   />
                   {sp.text ? (
-                    <Txt size={T.small} style={{ marginTop: 6 }} numberOfLines={6}>
-                      {sp.text}
+                    // 長文字用字數截斷,不用 numberOfLines(-webkit-line-clamp):iPhone Safari 遇到長段中文+多行截斷
+                    // 可能讓網頁當掉重新載入(按「加入」後白畫面、補充內容不見)
+                    <Txt size={T.small} style={{ marginTop: 6 }}>
+                      {sp.text.length > 140 ? `${sp.text.slice(0, 140)}…` : sp.text}
                     </Txt>
                   ) : (
                     <Txt size={T.small} color={C.text3} style={{ marginTop: 6 }}>

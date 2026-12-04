@@ -1,5 +1,6 @@
 import React, { useState, useSyncExternalStore } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Layer } from './Layer';
 import { C, R, SP, T } from '../theme';
 import { Button, Field, Txt } from './ui';
 
@@ -66,7 +67,7 @@ export function DialogHost() {
 function DialogBox({ req, onClose }: { req: DialogReq; onClose: (ok: boolean, text?: string) => void }) {
   const [text, setText] = useState(req.input?.initial || '');
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => onClose(false)}>
+    <Layer visible animation="fade" onRequestClose={() => onClose(false)}>
       <View style={styles.wrap}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => (req.cancel === null ? undefined : onClose(false))} />
         <View style={styles.box}>
@@ -85,7 +86,7 @@ function DialogBox({ req, onClose }: { req: DialogReq; onClose: (ok: boolean, te
           </View>
         </View>
       </View>
-    </Modal>
+    </Layer>
   );
 }
 

@@ -1,9 +1,10 @@
 import React from 'react';
-import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { RUI, SCHED } from '../assets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, MAX_PHONE_WIDTH, R, SP, T } from '../theme';
 import { IconButton, Txt } from './ui';
+import { Layer } from './Layer';
 
 /** 底部彈出卡(D-007):上方圓角、頂部握把 */
 export function Sheet({
@@ -26,7 +27,7 @@ export function Sheet({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Layer visible={visible} animation="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="關閉" />
         <View style={[styles.sheet, { maxHeight, paddingBottom: insets.bottom + SP.md }]}>
@@ -55,7 +56,7 @@ export function Sheet({
           {footer ? <View style={{ paddingHorizontal: SP.lg, paddingTop: SP.sm, gap: SP.sm }}>{footer}</View> : null}
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </Layer>
   );
 }
 

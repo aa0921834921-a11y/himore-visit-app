@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
  */
 const KEY = 'himore-crumbs';
 const ALIVE = 'himore-alive';
+const BEAT = 'himore-beat';
 const web = Platform.OS === 'web' && typeof window !== 'undefined' && typeof localStorage !== 'undefined';
 
 export function crumb(msg: string) {
@@ -28,7 +29,7 @@ export function startCrumbs(): string[] | null {
   try {
     const crashed = localStorage.getItem(ALIVE) === '1';
     const list: string[] = JSON.parse(localStorage.getItem(KEY) || '[]');
-    if (crashed && list.length) prev = list;
+    if (crashed && list.length) prev = [...list, `(最後心跳 ${localStorage.getItem(BEAT) || '—'})`];
     localStorage.setItem(KEY, '[]');
     localStorage.setItem(ALIVE, '1');
     const ua = navigator.userAgent.replace(/\s+/g, ' ').slice(0, 160);
@@ -50,6 +51,14 @@ export function startCrumbs(): string[] | null {
         // 忽略
       }
     });
+    // 心跳:每 2 秒記下時間,當掉後可以知道最後活著的時間點
+    setInterval(() => {
+      try {
+        localStorage.setItem(BEAT, new Date().toTimeString().slice(0, 8));
+      } catch {
+        // 忽略
+      }
+    }, 2000);
     window.addEventListener('error', (e) => crumb(`錯誤 ${String((e as ErrorEvent).message || '').slice(0, 120)}`));
     window.addEventListener('unhandledrejection', (e) => crumb(`錯誤(promise) ${String((e as PromiseRejectionEvent).reason || '').slice(0, 120)}`));
   } catch {

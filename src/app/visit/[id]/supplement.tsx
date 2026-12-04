@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
@@ -57,6 +57,12 @@ export default function SupplementScreen() {
       if (isDraft) discardDraft(id);
     },
   });
+  const nSup = v?.raw.supplements?.length || 0;
+  const nAtt = v?.raw.attachments?.length || 0;
+  // 畫面真的畫出來之後才記(如果在畫面更新時當掉,紀錄就會停在上一步)
+  useEffect(() => {
+    crumb(`畫面:後補內容 ${nSup} 筆、檔案 ${nAtt} 個`);
+  }, [nSup, nAtt]);
   if (!v) return null;
   const c = customerById(s, v.customerId);
   const supplements = v.raw.supplements || [];
@@ -237,7 +243,10 @@ export default function SupplementScreen() {
         {actions.map((a) => (
           <Pressable
             key={a.label}
-            onPress={a.onPress}
+            onPress={() => {
+              crumb(`按鈕:${a.label}`);
+              a.onPress();
+            }}
             style={({ pressed }) => [
               styles.action,
               { opacity: pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },

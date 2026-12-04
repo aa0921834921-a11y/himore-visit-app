@@ -41,7 +41,10 @@ function finish(r: { canceled: boolean; assets: WebPicked[] }) {
   if (r.canceled && pending) crumb('選擇器:取消');
   const p = pending;
   pending = null;
-  if (input) input.value = '';
+  if (input) {
+    input.value = '';
+    input.blur();
+  }
   p?.(r);
 }
 

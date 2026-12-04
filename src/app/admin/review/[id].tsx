@@ -5,7 +5,7 @@ import { PageTitle, Panel, useWide } from '../../../components/admin';
 import { Button, Chip, Field, KeyValue, Notice, Row, Txt } from '../../../components/ui';
 import { CoverageList } from '../../../components/Report';
 import { CorrectionNote } from '../../../components/CorrectionNote';
-import { CategoryList, ProfileUpdatesCard, VisitKindCard } from '../../../components/VisitInsights';
+import { CategoryList, PrefsList, ProfileUpdatesCard, VisitKindCard } from '../../../components/VisitInsights';
 import { visitFiles, VisitFiles } from '../../../components/Attachments';
 import { C, SP, T } from '../../../theme';
 import { showToast, useAppState } from '../../../store/store';
@@ -58,6 +58,11 @@ export default function AdminReview() {
 
   const right = (
     <View style={wide ? { flex: 1 } : undefined}>
+      {v.ai ? (
+        <Panel title={no('偏好與避免事項')}>
+          <PrefsList v={v} />
+        </Panel>
+      ) : null}
       {v.ai?.profileUpdates?.length ? (
         <Panel title={no('客戶資料更新')}>
           <ProfileUpdatesCard v={v} editable={false} />

@@ -424,3 +424,27 @@ const styles = StyleSheet.create({
   quote: { borderLeftWidth: 2, borderLeftColor: C.tealLine, paddingLeft: SP.sm, marginBottom: SP.xs },
   upd: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.lineSoft, paddingVertical: SP.sm, borderRadius: R.sm },
 });
+
+/** 這次拜訪整理出的「偏好與避免事項」(唯讀):避免排前面,紅色標示;略過的不顯示 */
+export function PrefsList({ v }: { v: Visit }) {
+  const list = (v.ai?.prefs || []).filter((p) => p.decision !== 'skipped' && p.content.trim());
+  if (!list.length) return <Txt size={T.small} color={C.text3}>這次拜訪沒有整理出偏好或避免事項。</Txt>;
+  const sorted = [...list].sort((a, b) => (a.type === b.type ? 0 : a.type === 'avoid' ? -1 : 1));
+  return (
+    <View style={{ gap: SP.sm }}>
+      {sorted.map((p, i) => (
+        <Row key={i} style={{ alignItems: 'flex-start', gap: SP.sm }}>
+          <Chip label={p.type === 'avoid' ? '避免' : '偏好'} tone={p.type === 'avoid' ? 'red' : 'teal'} />
+          <View style={{ flex: 1 }}>
+            <Txt>{p.content}</Txt>
+            {p.target === 'contact' && p.targetName ? (
+              <Txt size={T.tiny + 1} color={C.text3}>
+                對象:{p.targetName}
+              </Txt>
+            ) : null}
+          </View>
+        </Row>
+      ))}
+    </View>
+  );
+}

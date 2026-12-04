@@ -24,7 +24,7 @@ import { customerById, visitById } from "../../../store/selectors";
 import { discardDraft, markSubmitted, patchRaw, patchVisit } from "../../../store/actions";
 import { useLeaveGuard } from "../../../lib/nav";
 import { useRecorder } from "../../../services/recorder";
-import { persistAttachment, persistAudio } from "../../../services/files";
+import { persistAttachment, persistAudio, readTextFile } from "../../../services/files";
 import { runPipeline } from "../../../services/processing";
 import { fmtClock, uid } from "../../../lib/util";
 import type { Attachment, Supplement } from "../../../types";
@@ -361,6 +361,29 @@ export default function SupplementScreen() {
           onChangeText={setDraft}
           placeholder="例:客戶另外提到希望先試機一週"
         />
+        {mode === "text" ? (
+          <Button
+            title="從文字檔匯入(.txt)"
+            small
+            variant="secondary"
+            icon="paste"
+            style={{ marginTop: SP.sm }}
+            onPress={async () => {
+              try {
+                const r = await DocumentPicker.getDocumentAsync({
+                  type: ["text/plain", ".txt", "public.plain-text"],
+                  copyToCacheDirectory: true,
+                });
+                if (r.canceled || !r.assets?.[0]) return;
+                const txt = await readTextFile(r.assets[0].uri);
+                if (!txt) return alertDialog("沒有內容", "這個檔案是空的。");
+                setDraft((d) => (d.trim() ? `${d.trim()}\n${txt}` : txt));
+              } catch {
+                alertDialog("無法讀取", "請選擇 .txt 文字檔(UTF-8)。");
+              }
+            }}
+          />
+        ) : null}
       </Sheet>
     </Screen>
   );

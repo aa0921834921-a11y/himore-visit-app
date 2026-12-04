@@ -51,7 +51,8 @@ export default function ImportRecording() {
   const pick = async () => {
     try {
       const r = await DocumentPicker.getDocumentAsync({
-        type: ["audio/*", "video/mp4"],
+        // iPhone 的「檔案」只認得副檔名/明確格式,只寫 audio/* 時 m4a 可能會反灰選不到
+        type: ["audio/*", "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/mpeg", "audio/wav", "audio/x-wav", "audio/aac", "video/mp4", ".m4a", ".mp3", ".wav", ".aac", ".mp4"],
         copyToCacheDirectory: true,
       });
       if (r.canceled || !r.assets?.[0]) return;

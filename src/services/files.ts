@@ -158,3 +158,11 @@ export async function audioDurationMs(
     return undefined;
   }
 }
+
+/** 讀取使用者選的文字檔內容(文字補充可以直接匯入 .txt):網頁用 fetch,App 用 expo-file-system */
+export async function readTextFile(uri: string): Promise<string> {
+  let t: string;
+  if (Platform.OS === 'web') t = await (await fetch(uri)).text();
+  else t = await new File(uri).text();
+  return t.replace(/^﻿/, '').trim();
+}

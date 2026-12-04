@@ -9,13 +9,18 @@ const ALIVE = 'himore-alive';
 const BEAT = 'himore-beat';
 const web = Platform.OS === 'web' && typeof window !== 'undefined' && typeof localStorage !== 'undefined';
 
+/** 時:分:秒.十分之一秒 */
+function stamp(t: Date) {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}.${Math.floor(t.getMilliseconds() / 100)}`;
+}
+
 export function crumb(msg: string) {
   if (!web) return;
   try {
     const list: string[] = JSON.parse(localStorage.getItem(KEY) || '[]');
     const t = new Date();
-    const hh = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}:${String(t.getSeconds()).padStart(2, '0')}`;
-    list.push(`${hh} ${location.pathname} ${msg}`);
+    list.push(`${stamp(t)} ${location.pathname.replace('/himore-visit-app', '')} ${msg}`);
     localStorage.setItem(KEY, JSON.stringify(list.slice(-40)));
   } catch {
     // 忽略
@@ -51,14 +56,14 @@ export function startCrumbs(): string[] | null {
         // 忽略
       }
     });
-    // 心跳:每 2 秒記下時間,當掉後可以知道最後活著的時間點
+    // 心跳:每 0.5 秒記下時間,當掉後可以知道最後活著的時間點
     setInterval(() => {
       try {
-        localStorage.setItem(BEAT, new Date().toTimeString().slice(0, 8));
+        localStorage.setItem(BEAT, stamp(new Date()));
       } catch {
         // 忽略
       }
-    }, 2000);
+    }, 500);
     window.addEventListener('error', (e) => crumb(`錯誤 ${String((e as ErrorEvent).message || '').slice(0, 120)}`));
     window.addEventListener('unhandledrejection', (e) => crumb(`錯誤(promise) ${String((e as PromiseRejectionEvent).reason || '').slice(0, 120)}`));
   } catch {

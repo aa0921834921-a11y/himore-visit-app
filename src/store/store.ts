@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppState } from '../types';
 import { buildSeed, DEFAULT_SETTINGS } from './seed';
+import { crumb } from '../lib/crumbs';
 
 // 本機資料庫:整份狀態存在手機本機(AsyncStorage;網頁版為瀏覽器儲存)。
 // 有中央資料伺服器時,services/sync.ts 會在背景把改過的資料上傳、把別人改的下載(見 onCommit)。
@@ -26,7 +27,14 @@ export function onSaveError(fn: () => void) {
 function scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => saveErrorHandler?.());
+    const json = JSON.stringify(state);
+    crumb(`存檔:${Math.round(json.length / 1024)} KB`);
+    AsyncStorage.setItem(KEY, json)
+      .then(() => crumb('存檔:完成'))
+      .catch(() => {
+        crumb('存檔:失敗(空間不足?)');
+        saveErrorHandler?.();
+      });
   }, 250);
 }
 
@@ -151,7 +159,8 @@ export function getState(): AppState {
 export function setState(updater: (s: AppState) => AppState) {
   const prev = state;
   state = updater(state);
-  if (state !== prev) commitListeners.forEach((l) => l(prev, state));
+  if (state === prev) return; // 沒有改變:不存檔、不重畫
+  commitListeners.forEach((l) => l(prev, state));
   scheduleSave();
   emit();
 }

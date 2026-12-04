@@ -392,7 +392,9 @@ export async function syncNow(): Promise<void> {
     const sent = { ...meta.pending };
     const s = getState();
     const changes = Object.entries(sent).map(([k, at]) => buildChange(s, k, at));
+    if (changes.length) crumb(`同步:送出 ${changes.length} 筆`);
     const res = await call<SyncResponse>(cfg, '/data/sync', { since: meta.rev, changes }, meta.token, 120000);
+    if (changes.length || res.changes.length) crumb(`同步:收到 ${res.changes.length} 筆、退回 ${res.rejected.length} 筆`);
     // 上傳中又被修改的資料保留待上傳,其餘清除
     Object.entries(sent).forEach(([k, at]) => {
       if (meta.pending[k] === at) delete meta.pending[k];
@@ -406,7 +408,8 @@ export async function syncNow(): Promise<void> {
       again = true;
       return;
     }
-    applyRemote(res.changes, new Set(res.rejected));
+    const n = applyRemote(res.changes, new Set(res.rejected));
+    if (res.changes.length) crumb(`同步:套用 ${n} 筆(其餘和手機上相同)`);
     meta.rev = res.rev;
     meta.lastSyncAt = new Date().toISOString();
     meta.lastError = undefined;
@@ -429,8 +432,10 @@ export async function syncNow(): Promise<void> {
   }
 }
 
-function applyRemote(changes: SyncChange[], rejected: Set<string>) {
-  if (!changes.length) return;
+/** 套用伺服器的變更;回傳實際改變的筆數(伺服器回傳的內容和手機上一樣就略過,不重畫畫面) */
+function applyRemote(changes: SyncChange[], rejected: Set<string>): number {
+  if (!changes.length) return 0;
+  let n = 0;
   applyingRemote = true;
   try {
     setState((st) => {
@@ -455,9 +460,15 @@ function applyRemote(changes: SyncChange[], rejected: Set<string>) {
           if (rejected.has(key)) delete meta.pending[key];
           const i = idx.get(c.id);
           if (c.deleted || !c.data) {
-            if (i !== undefined) removed.add(c.id);
+            if (i !== undefined) {
+              removed.add(c.id);
+              n++;
+            }
             return;
           }
+          // 伺服器回傳剛上傳的同一份資料:內容相同就保留手機上的,不觸發重畫
+          if (i !== undefined && sameJson(arr[i], c.data)) return;
+          n++;
           if (i !== undefined) arr[i] = c.data as unknown as { id: string };
           else {
             idx.set(c.id, arr.length);
@@ -466,6 +477,7 @@ function applyRemote(changes: SyncChange[], rejected: Set<string>) {
         });
         (next as unknown as Record<string, unknown>)[coll] = removed.size ? arr.filter((x) => !removed.has(x.id)) : arr;
       });
+      if (!n) return st; // 全部和手機上相同:不改資料、不重畫
       // 拜訪紀錄依時間排序(新的在前)
       next.visits = [...next.visits].sort((a, b) => (b.visitAt || '').localeCompare(a.visitAt || ''));
       return next;
@@ -473,6 +485,18 @@ function applyRemote(changes: SyncChange[], rejected: Set<string>) {
   } finally {
     applyingRemote = false;
   }
+  return n;
+}
+
+/** 兩份資料內容是否相同(不管欄位順序) */
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') return a === b;
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => sameJson(x, (b as unknown[])[i]));
+  if (Array.isArray(b)) return false;
+  const ka = Object.keys(a as object).filter((k) => (a as Record<string, unknown>)[k] !== undefined);
+  const kb = Object.keys(b as object).filter((k) => (b as Record<string, unknown>)[k] !== undefined);
+  return ka.length === kb.length && ka.every((k) => sameJson((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
 }
 
 // ---------------------------------------------------------------- 原始檔(錄音、照片、文件)

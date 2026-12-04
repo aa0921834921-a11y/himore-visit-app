@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import {
   getRecordingPermissionsAsync,
   RecordingPresets,
@@ -36,6 +37,9 @@ export function useRecorder() {  const recorder = useAudioRecorder(SPEECH_PRESET
   const [error, setError] = useState<string | undefined>();
 
   useEffect(() => {
+    // 網頁版(尤其 iPhone Safari)不能先「查」麥克風權限:查詢本身就會跳出「想要取用你的麥克風」,
+    // 而且每次進畫面都會再問一次。所以網頁版等到真的按下錄音才要權限
+    if (Platform.OS === 'web') return;
     getRecordingPermissionsAsync()
       .then((p) => setPermission(p.granted ? 'granted' : p.canAskAgain === false ? 'denied' : 'unknown'))
       .catch(() => setPermission('unknown'));
@@ -46,6 +50,8 @@ export function useRecorder() {  const recorder = useAudioRecorder(SPEECH_PRESET
   }, []);
 
   const ensurePermission = useCallback(async () => {
+    // 網頁版:開始錄音時瀏覽器自己會問一次,這裡不另外問(否則 iPhone 會連問兩次)
+    if (Platform.OS === 'web') return true;
     try {
       let p = await getRecordingPermissionsAsync();
       if (!p.granted) p = await requestRecordingPermissionsAsync();
@@ -66,7 +72,8 @@ export function useRecorder() {  const recorder = useAudioRecorder(SPEECH_PRESET
       setPhase('recording');
       return true;
     } catch {
-      setError('無法開始錄音,請確認麥克風沒有被其他 App 使用');
+      if (Platform.OS === 'web') setPermission('denied');
+      setError(Platform.OS === 'web' ? '無法使用麥克風:請允許這個網頁使用麥克風,或確認麥克風沒有被其他 App 使用' : '無法開始錄音,請確認麥克風沒有被其他 App 使用');
       return false;
     }
   }, [recorder, ensurePermission]);

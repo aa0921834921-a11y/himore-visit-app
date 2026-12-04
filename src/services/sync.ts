@@ -7,6 +7,7 @@ import { buildSeed, DEFAULT_SETTINGS } from '../store/seed';
 import { serverConfig, type ServerConfig } from './ai/remote';
 import type { AppState, Settings, User, Visit } from '../types';
 import { loadBlob } from './files';
+import { crumb } from '../lib/crumbs';
 
 // 中央資料伺服器同步(伺服器程式:local-ai-server/data_store.py)
 //
@@ -531,10 +532,13 @@ async function uploadOne(cfg: ServerConfig, visitId: string, f: FileRef): Promis
   if (Platform.OS === 'web') {
     let blob: Blob;
     try {
+      crumb(`同步上傳:讀檔 ${f.name}`);
       blob = await loadBlob(f.uri);
     } catch {
+      crumb(`同步上傳:讀不到 ${f.name}`);
       throw new HttpError(-1, '讀不到檔案');
     }
+    crumb(`同步上傳:送出 ${f.name}(${blob.size})`);
     fd.append('file', blob, f.name);
   } else {
     try {

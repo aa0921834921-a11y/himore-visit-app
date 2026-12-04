@@ -724,3 +724,18 @@ export async function remoteTranscribeShort(uri: string, onProgress?: (m: string
     .join("")
     .trim();
 }
+
+/** 手機網頁異常結束時的診斷紀錄,送到 AI 伺服器印在 start.bat 視窗 */
+export async function postClientLog(lines: string[]) {
+  const cfg = serverConfig();
+  if (!cfg || !lines.length) return;
+  try {
+    await fetch(`${cfg.url}/client-log`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(cfg.key ? { "X-API-Key": cfg.key } : {}) },
+      body: JSON.stringify({ lines }),
+    });
+  } catch {
+    // 忽略
+  }
+}

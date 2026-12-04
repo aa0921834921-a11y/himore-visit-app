@@ -22,6 +22,7 @@ import { discardDraft, markSubmitted, patchRaw, patchVisit } from "../../../stor
 import { useLeaveGuard } from "../../../lib/nav";
 import { useRecorder } from "../../../services/recorder";
 import { persistAttachment, persistAudio, readTextFile } from "../../../services/files";
+import { crumb } from "../../../lib/crumbs";
 import { runPipeline } from "../../../services/processing";
 import { fmtClock, uid } from "../../../lib/util";
 import type { Attachment, Supplement } from "../../../types";
@@ -76,6 +77,7 @@ export default function SupplementScreen() {
     patchRaw(v.id, { attachments: [...attachments, ...items] });
 
   const pickPhotos = async (camera: boolean) => {
+    crumb(`照片:開${camera ? "相機" : "相簿"}`);
     try {
       if (camera) {
         const p = await ImagePicker.requestCameraPermissionsAsync();
@@ -120,6 +122,7 @@ export default function SupplementScreen() {
   };
 
   const pickFiles = async () => {
+    crumb("上傳檔案:開選擇器");
     try {
       const r = await DocumentPicker.getDocumentAsync({
         // 手機瀏覽器一次選一個:iPhone 在選擇器裡連選多個(尤其要從 iCloud 下載的檔案)時,
@@ -127,6 +130,7 @@ export default function SupplementScreen() {
         multiple: !MOBILE_WEB,
         copyToCacheDirectory: true,
       });
+      crumb(`上傳檔案:選好 ${r.canceled ? "取消" : (r.assets || []).map((a) => `${a.name}(${a.size})`).join(",")}`);
       if (r.canceled) return;
       addAttachments(
         r.assets.map((a) => ({
@@ -166,7 +170,9 @@ export default function SupplementScreen() {
       durationMs: a.durationMs,
       addedAt: new Date().toISOString(),
     };
+    crumb(`補充${sp.kind === "text" ? "文字" : "口述"}:加入 ${sp.text.length} 字`);
     patchRaw(v.id, { supplements: [...supplements, sp] });
+    crumb("補充:已存入");
     setDraft("");
     setAudio({});
     setMode(null);
@@ -373,13 +379,16 @@ export default function SupplementScreen() {
             icon="paste"
             style={{ marginTop: SP.sm }}
             onPress={async () => {
+              crumb("文字檔匯入:開選擇器");
               try {
                 const r = await DocumentPicker.getDocumentAsync({
                   type: ["text/plain", ".txt"],
                   copyToCacheDirectory: true,
                 });
                 if (r.canceled || !r.assets?.[0]) return;
+                crumb(`文字檔匯入:選好 ${r.assets[0].name}(${r.assets[0].size})`);
                 const txt = await readTextFile(r.assets[0].uri);
+                crumb(`文字檔匯入:讀到 ${txt.length} 字`);
                 if (!txt) return alertDialog("沒有內容", "這個檔案是空的。");
                 setDraft((d) => (d.trim() ? `${d.trim()}\n${txt}` : txt));
               } catch {

@@ -14,6 +14,7 @@ import { useAppState } from "../../store/store";
 import { customerById, visitById } from "../../store/selectors";
 import { discardDraft, patchRaw, recordConsent } from "../../store/actions";
 import { audioDurationMs, fmtBytes, persistAudio } from "../../services/files";
+import { crumb } from "../../lib/crumbs";
 import { fmtClock } from "../../lib/util";
 
 const AUDIO_EXT = /\.(m4a|mp3|wav|aac|amr|3gp|ogg|opus|webm|caf|flac|mp4)$/i;
@@ -44,6 +45,7 @@ export default function ImportRecording() {
   const tooBig = !!file?.size && file.size > MAX_BYTES;
 
   const pick = async () => {
+    crumb("匯入錄音:開選擇器");
     try {
       const r = await DocumentPicker.getDocumentAsync({
         // iPhone 的「檔案」只認得副檔名/明確格式,只寫 audio/* 時 m4a 可能會反灰選不到
@@ -56,8 +58,10 @@ export default function ImportRecording() {
         alertDialog("不是錄音檔", "請選擇 m4a、mp3、wav 等錄音檔。");
         return;
       }
+      crumb(`匯入錄音:選好 ${a.name}(${a.size})`);
       setBusy(true);
       const durationMs = await audioDurationMs(a.uri);
+      crumb(`匯入錄音:長度 ${durationMs}`);
       setFile({ uri: a.uri, name: a.name, size: a.size, durationMs });
     } catch {
       alertDialog("無法開啟", "無法選擇檔案。");

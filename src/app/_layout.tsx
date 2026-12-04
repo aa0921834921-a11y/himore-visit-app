@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 import { preloadUiImages } from "../lib/preload";
-import { Stack, router } from "expo-router";
+import { Stack, router, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import * as Network from "expo-network";
@@ -16,6 +16,8 @@ import { IntroSplash } from "../components/IntroSplash";
 import { resumeAll } from "../services/processing";
 import { initSync, loadSyncMeta, syncSoon } from "../services/sync";
 import { cleanupExpiredAudio, cleanupWebBlobs } from "../services/files";
+import { crumb, startCrumbs } from "../lib/crumbs";
+import { postClientLog } from "../services/ai/remote";
 import { DialogHost } from "../components/Dialog";
 import { ToastHost } from "../components/ToastHost";
 import { PageLoader } from "../components/Loader";
@@ -140,13 +142,19 @@ export default function RootLayout() {
   // 開場動畫:只在新開啟時播放(App 冷啟動、網頁關掉後重開);重新整理、從背景切回不播
   const [intro, setIntro] = useState(isFreshOpen);
   const endIntro = useCallback(() => setIntro(false), []);
+  const path = usePathname();
+  useEffect(() => {
+    crumb("進入頁面");
+  }, [path]);
 
   useEffect(() => {
+    const crashed = startCrumbs(); // 手機網頁閃白診斷:上次異常結束前的步驟
     preloadUiImages(); // 開場動畫播放時先把所有介面圖片載入好
     loadSyncMeta()
       .then(hydrate)
       .then(async () => {
         await initSync(); // 中央資料伺服器:載入登入狀態、開始背景同步
+        if (crashed) postClientLog(crashed);
         cleanupExpiredAudio();
         cleanupWebBlobs();
         resumeAll();

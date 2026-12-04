@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import * as DocumentPicker from "expo-document-picker";
+import { pickDocument } from "../../../lib/webPicker";
 import { Header, Screen } from "../../../components/Screen";
 import {
   Button,
@@ -124,11 +124,10 @@ export default function SupplementScreen() {
   const pickFiles = async () => {
     crumb("上傳檔案:開選擇器");
     try {
-      const r = await DocumentPicker.getDocumentAsync({
+      const r = await pickDocument({
         // 手機瀏覽器一次選一個:iPhone 在選擇器裡連選多個(尤其要從 iCloud 下載的檔案)時,
         // 會把背景的網頁關掉重新載入(選到第三個左右畫面閃白、退回去)
         multiple: !MOBILE_WEB,
-        copyToCacheDirectory: true,
       });
       crumb(`上傳檔案:選好 ${r.canceled ? "取消" : (r.assets || []).map((a) => `${a.name}(${a.size})`).join(",")}`);
       if (r.canceled) return;
@@ -381,10 +380,7 @@ export default function SupplementScreen() {
             onPress={async () => {
               crumb("文字檔匯入:開選擇器");
               try {
-                const r = await DocumentPicker.getDocumentAsync({
-                  type: ["text/plain", ".txt"],
-                  copyToCacheDirectory: true,
-                });
+                const r = await pickDocument({ type: ["text/plain", ".txt"] });
                 if (r.canceled || !r.assets?.[0]) return;
                 crumb(`文字檔匯入:選好 ${r.assets[0].name}(${r.assets[0].size})`);
                 const txt = await readTextFile(r.assets[0].uri);

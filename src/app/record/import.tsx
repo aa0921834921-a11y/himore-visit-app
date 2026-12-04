@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import * as DocumentPicker from "expo-document-picker";
+import { pickDocument } from "../../lib/webPicker";
 import { Header, Screen } from "../../components/Screen";
 import { Button, Notice, Txt } from "../../components/ui";
 import { GlassFrame } from "../../components/GlassFrame";
@@ -47,10 +47,9 @@ export default function ImportRecording() {
   const pick = async () => {
     crumb("匯入錄音:開選擇器");
     try {
-      const r = await DocumentPicker.getDocumentAsync({
+      const r = await pickDocument({
         // iPhone 的「檔案」只認得副檔名/明確格式,只寫 audio/* 時 m4a 可能會反灰選不到
         type: ["audio/*", "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/mpeg", "audio/wav", "audio/x-wav", "audio/aac", "video/mp4", ".m4a", ".mp3", ".wav", ".aac", ".mp4"],
-        copyToCacheDirectory: true,
       });
       if (r.canceled || !r.assets?.[0]) return;
       const a = r.assets[0];

@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { ai } from './ai';
 import { canUpload, getState, showToast } from '../store/store';
 import { patchVisit, updateSettings } from '../store/actions';
@@ -65,19 +66,20 @@ export async function runPipeline(visitId: string): Promise<void> {
     }
     takeAudioIssue();
     const vv = v;
+    // 本機檔案還讀得到就用本機的;讀不到(例如網頁重新載入過)改用已上傳到中央資料伺服器的那一份
+    const pick = async (uri?: string) => (uri && !(await localUsable(uri)) ? mediaUri(vv, uri) || uri : uri);
     const segments = await ai.transcribe({
       onProgress: note,
       source: v.source,
-      // 已上傳到中央資料伺服器的錄音,本機讀不到時(例如網頁重新整理過)改用伺服器上的檔案
-      audioUri: mediaUri(vv, v.raw.audioUri),
+      audioUri: await pick(v.raw.audioUri),
       audioDurationMs: v.raw.audioDurationMs,
-      audioParts: v.raw.audioParts?.map((p) => ({ ...p, uri: mediaUri(vv, p.uri) || p.uri })),
+      audioParts: v.raw.audioParts ? await Promise.all(v.raw.audioParts.map(async (p) => ({ ...p, uri: (await pick(p.uri)) || p.uri }))) : undefined,
       text: v.raw.text,
-      dictation: v.raw.dictation,
+      dictation: v.raw.dictation ? await Promise.all(v.raw.dictation.map(async (d) => (d.audioUri ? { ...d, audioUri: await pick(d.audioUri) } : d))) : undefined,
       questions: s.questions,
       marks: v.raw.marks,
-      supplements: v.raw.supplements,
-      attachments: v.raw.attachments,
+      supplements: v.raw.supplements ? await Promise.all(v.raw.supplements.map(async (sp) => (sp.audioUri ? { ...sp, audioUri: await pick(sp.audioUri) } : sp))) : undefined,
+      attachments: v.raw.attachments ? await Promise.all(v.raw.attachments.map(async (a) => ({ ...a, uri: (await pick(a.uri)) || a.uri }))) : undefined,
     });
     if (mock) await sleep(v.source === 'text' ? 500 : 1600);
     patchVisit(visitId, (x) => ({ ...x, stageNote: undefined, raw: { ...x.raw, segments } }));
@@ -164,4 +166,16 @@ export function retryVisit(visitId: string) {
 
 export function isRunning(visitId: string) {
   return running.has(visitId);
+}
+
+/** 網頁版:本機暫存的檔案(blob:)這次開啟期間還讀得到嗎?App 一律當作讀得到 */
+async function localUsable(uri: string): Promise<boolean> {
+  if (Platform.OS !== 'web' || !uri.startsWith('blob:')) return true;
+  try {
+    const r = await fetch(uri);
+    r.body?.cancel().catch(() => {});
+    return r.ok;
+  } catch {
+    return false;
+  }
 }

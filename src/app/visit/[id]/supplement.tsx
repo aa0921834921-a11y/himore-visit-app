@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import { pickDocument } from "../../../lib/webPicker";
+import { pickDocument, releasePicked } from "../../../lib/webPicker";
 import { Header, Screen } from "../../../components/Screen";
 import {
   Button,
@@ -392,7 +392,8 @@ export default function SupplementScreen() {
                 const r = await pickDocument({ type: ["text/plain", ".txt"] });
                 if (r.canceled || !r.assets?.[0]) return;
                 crumb(`文字檔匯入:選好 ${r.assets[0].name}(${r.assets[0].size})`);
-                const txt = await readTextFile(r.assets[0].uri);
+                const txt = await readTextFile(r.assets[0].uri, r.assets[0].file);
+                releasePicked(r.assets[0].uri);
                 crumb(`文字檔匯入:讀到 ${txt.length} 字`);
                 if (!txt) return alertDialog("沒有內容", "這個檔案是空的。");
                 setDraft((d) => (d.trim() ? `${d.trim()}\n${txt}` : txt));

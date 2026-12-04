@@ -59,7 +59,7 @@ export default function ImportRecording() {
       }
       crumb(`匯入錄音:選好 ${a.name}(${a.size})`);
       setBusy(true);
-      const durationMs = await audioDurationMs(a.uri);
+      const durationMs = await audioDurationMs(a.uri, a.file);
       crumb(`匯入錄音:長度 ${durationMs}`);
       setFile({ uri: a.uri, name: a.name, size: a.size, durationMs });
     } catch {

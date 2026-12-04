@@ -597,7 +597,10 @@ async function uploadOne(cfg: ServerConfig, visitId: string, f: FileRef): Promis
 async function uploadPendingFiles(cfg: ServerConfig) {
   void cfg;
   const me = meta.user?.id;
-  const list = getState().visits.filter((v) => v.salesId === me && v.status !== 'draft' && v.status !== 'processing' && hasUnuploadedFiles(v));
+  // 網頁版連草稿也先傳:網頁一重新載入,選好的檔案就讀不到了,先存到伺服器才不會遺失
+  const list = getState().visits.filter(
+    (v) => v.salesId === me && (v.status !== 'draft' || Platform.OS === 'web') && v.status !== 'processing' && hasUnuploadedFiles(v),
+  );
   for (const v of list.slice(0, 3)) {
     try {
       await uploadVisitFiles(v.id);

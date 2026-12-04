@@ -73,10 +73,21 @@ export function webPickFiles(opts: { accept?: string[]; multiple?: boolean } = {
 }
 
 /** 選檔(網頁用共用欄位,App 用 expo-document-picker),回傳格式跟 expo-document-picker 相同 */
-export async function pickDocument(opts: { type?: string[]; multiple?: boolean }): Promise<{ canceled: boolean; assets: { uri: string; name: string; size?: number; mimeType?: string }[] }> {
+export async function pickDocument(opts: { type?: string[]; multiple?: boolean }): Promise<{ canceled: boolean; assets: { uri: string; name: string; size?: number; mimeType?: string; file?: File }[] }> {
   const { Platform } = await import('react-native');
   if (Platform.OS === 'web') return webPickFiles({ accept: opts.type, multiple: opts.multiple });
   const DocumentPicker = await import('expo-document-picker');
   const r = await DocumentPicker.getDocumentAsync({ type: opts.type || '*/*', multiple: opts.multiple, copyToCacheDirectory: true });
   return r.canceled ? { canceled: true, assets: [] } : { canceled: false, assets: r.assets.map((a) => ({ uri: a.uri, name: a.name, size: a.size, mimeType: a.mimeType })) };
+}
+
+/** 用完就不需要的暫存網址(例如只讀內容的文字檔)釋放掉 */
+export function releasePicked(uri?: string) {
+  if (uri && uri.startsWith('blob:') && typeof URL !== 'undefined') {
+    try {
+      URL.revokeObjectURL(uri);
+    } catch {
+      // 忽略
+    }
+  }
 }

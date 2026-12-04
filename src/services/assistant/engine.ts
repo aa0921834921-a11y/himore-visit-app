@@ -1,7 +1,7 @@
 import type { AppState, Visit } from '../../types';
 import { getState } from '../../store/store';
 import { CATEGORIES } from '../../store/options';
-import { categoriesOf, customerById, questionById, userById } from '../../store/selectors';
+import { categoriesOf, customerById, questionById, userById, visitKindOf } from '../../store/selectors';
 import { buildVisitReport, reportToText } from '../report';
 import { answerStatusLabel } from '../export';
 import { exportPreview, exportZipUrl, isActive as syncActive } from '../sync';
@@ -152,6 +152,14 @@ export async function runAssistant(message: string, history: { role: string; tex
   const period = parsePeriod(intent.date) || parsePeriod(msgForDate);
 
   const c: Ctx = { s, sc, llm, message, intent, customerIds, salesIds, period, onProgress };
+  // 問「拜訪幾次」:直接數紀錄回答(語言模型常把「幫我找…」誤判成找客戶)
+  if (isCountQuestion(message) && (customerIds.length || salesIds.length || period) && !['export_text', 'export_files', 'correct'].includes(intent.intent)) {
+    return countReply(c);
+  }
+  // 指定了客戶卻被判成「找客戶」(例:「幫我找晉昌的拜訪紀錄」):改成問這家客戶的紀錄
+  if (intent.intent === 'find_customers' && customerIds.length && !/哪些客戶|哪幾家|哪家|哪些公司|有誰/.test(message)) {
+    return ask(c);
+  }
   switch (intent.intent) {
     case 'find_customers':
       return findCustomers(c);
@@ -166,6 +174,34 @@ export async function runAssistant(message: string, history: { role: string; tex
     default:
       return ask(c);
   }
+}
+
+// ---------------------------------------------------------------- 拜訪次數(程式直接回答)
+
+export function isCountQuestion(m: string): boolean {
+  return /(幾次|幾筆|幾趟|多少次|多少筆|多少趟|次數|拜訪過幾|總共.{0,6}(拜訪|紀錄))/.test(m);
+}
+
+function countReply(c: Ctx): Reply {
+  const { s, sc } = c;
+  const vs = selectVisits(sc, { customerIds: c.customerIds, salesIds: c.salesIds, period: c.period });
+  const where = scopeLabel(c);
+  if (!vs.length) return reply([text(`${where || '目前'}沒有拜訪紀錄。`)]);
+  const byCust = new Map<string, Visit[]>();
+  vs.forEach((v) => byCust.set(v.customerId || '', [...(byCust.get(v.customerId || '') || []), v]));
+  const multiSales = new Set(vs.map((v) => v.salesId)).size > 1;
+  const lines: Line[] = Array.from(byCust.entries()).map(([cid, list]) => {
+    const conf = list.filter((v) => v.status === 'confirmed');
+    const eff = conf.filter((v) => visitKindOf(v) === 'effective').length;
+    const draft = list.length - conf.length;
+    const parts = [`有效 ${eff}、一般 ${conf.length - eff}`, draft ? `未確認 ${draft}` : ''].filter(Boolean).join(',');
+    return {
+      text: `${shortCustomer(customerById(s, cid)?.name)}:共 ${list.length} 次(${parts})`, // 日期由後面的出處標籤顯示
+      refs: uniqRefs(list.slice().sort((a, b) => (a.visitAt || '').localeCompare(b.visitAt || '')).map((v) => refOf(s, v, { withSales: sc.isAdmin && multiSales, withCustomer: false }))),
+    };
+  });
+  const head = byCust.size === 1 ? `${where || ''}總共拜訪 ${vs.length} 次。` : `${where ? `${where}・` : ''}共 ${byCust.size} 家客戶、${vs.length} 次拜訪:`;
+  return reply([text(head), { kind: 'lines', lines, refs: uniqRefs(lines.flatMap((l) => l.refs)) }]);
 }
 
 // ---------------------------------------------------------------- 查行程(程式直接回答)

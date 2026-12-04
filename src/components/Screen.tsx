@@ -1,7 +1,7 @@
 import React, { useContext } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleProp, StyleSheet, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BG, RUI } from '../assets';
+import { BG, DESK, RUI } from '../assets';
 import { C, MAX_PHONE_WIDTH, SP, T } from '../theme';
 import { goBack } from '../lib/nav';
 import { Txt } from './ui';
@@ -35,9 +35,24 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const tabSpace = useContext(TabSpace); // 在分頁裡時,底部要讓出浮動導覽列的空間
   const pad: ViewStyle = padded ? { paddingHorizontal: SP.lg } : {};
+  // 電腦瀏覽器:手機寬度的畫面兩側不留黑邊,鋪滿同一張背景(角落的光帶會出現在兩側),畫面外框加一圈青色光暈
+  const { width: winW, height: winH } = useWindowDimensions();
+  const streakW = Math.min(winW * 0.42, 900);
+  const desktop = Platform.OS === 'web' && winW > MAX_PHONE_WIDTH + 40;
   return (
     <View style={styles.root}>
-      <View style={styles.frame}>
+      {desktop ? (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Image source={BG.admin} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.backdropImg]} />
+          <View style={[StyleSheet.absoluteFill, styles.backdropShade]} />
+          {/* 左上、右下的青色光帶(跟手機版背景同一組光帶) */}
+          <Image source={DESK.tl} style={{ position: 'absolute', left: 0, top: 0, width: streakW, height: streakW / DESK.tlRatio }} />
+          <Image source={DESK.br} style={{ position: 'absolute', right: 0, bottom: 0, width: streakW, height: streakW / DESK.brRatio }} />
+          {/* 中間畫面外圍一圈淡淡的光 */}
+          <View style={[styles.halo, { width: MAX_PHONE_WIDTH + 260, height: winH, left: (winW - MAX_PHONE_WIDTH - 260) / 2 }]} />
+        </View>
+      ) : null}
+      <View style={[styles.frame, desktop && styles.frameGlow]}>
         {/* 背景圖固定填滿畫面(網頁版 ImageBackground 會用圖片原始高度,背景被放大錯位,所以改用絕對定位的 Image) */}
         <Image source={BG[bg]} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
         <View style={{ height: insets.top }} />
@@ -92,6 +107,28 @@ export function Header({ title, onBack, right, back = true, sub }: { title: stri
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#03090C', alignItems: 'center' },
+  backdropImg: {
+    width: '100%',
+    height: '100%',
+    opacity: 1,
+  },
+  // 中間亮、兩側漸暗,讓視線集中在中間的畫面
+  backdropShade: {
+    ...(Platform.OS === 'web'
+      ? ({ backgroundImage: 'radial-gradient(ellipse at center, rgba(3,9,12,0) 0%, rgba(3,9,12,0.2) 60%, rgba(3,9,12,0.55) 100%)' } as object)
+      : { backgroundColor: 'rgba(3,9,12,0.5)' }),
+  },
+  halo: {
+    position: 'absolute',
+    top: 0,
+    ...(Platform.OS === 'web' ? ({ backgroundImage: 'radial-gradient(ellipse at center, rgba(0,229,255,0.10) 0%, rgba(0,229,255,0) 70%)' } as object) : null),
+  },
+  frameGlow: {
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: 'rgba(0,229,255,0.28)',
+    ...(Platform.OS === 'web' ? ({ boxShadow: '0 0 48px rgba(0,229,255,0.18), 0 0 120px rgba(0,0,0,0.6)' } as object) : null),
+  },
   frame: { flex: 1, width: '100%', maxWidth: Platform.OS === 'web' ? MAX_PHONE_WIDTH : undefined, backgroundColor: C.bg, overflow: 'hidden' },
   header: {
     height: 62,

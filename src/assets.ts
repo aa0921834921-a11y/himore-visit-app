@@ -106,6 +106,14 @@ export const BG = {
   admin: require('../assets/ui/bg/g006.jpg'), // G-006
 };
 
+/** 電腦瀏覽器兩側的裝飾:登入背景(G-002)角落的光帶,去背後放在畫面左上/右下 */
+export const DESK = {
+  tl: require('../assets/ui/bg/desk_tl.png'),
+  tlRatio: 877 / 404,
+  br: require('../assets/ui/bg/desk_br.png'),
+  brRatio: 878 / 456,
+};
+
 export const BRAND = {
   // 暫用:GPT 依官網截圖重製的標誌。正式上線前請換成哈鏌官方檔案(同檔名覆蓋即可)。
   logo: require('../assets/ui/brand/logo_white.png'),

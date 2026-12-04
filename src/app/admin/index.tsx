@@ -5,7 +5,7 @@ import { AdminTable, PageTitle, Panel, StatCard } from '../../components/admin';
 import { Chip, Notice, Txt } from '../../components/ui';
 import { C, SP, T } from '../../theme';
 import { useAppState } from '../../store/store';
-import { customerById, setById, userById, visitsToReview } from '../../store/selectors';
+import { customerById, setById, userById, visitsToReview, scheduleVisit } from '../../store/selectors';
 import { coverage, visitsInDays } from '../../store/metrics';
 import { VISIT_STATUS_LABEL } from '../../services/export';
 import { pct, ymd } from '../../lib/util';
@@ -72,7 +72,7 @@ export default function AdminHome() {
             { key: 'u', title: '業務', width: 100, render: (r) => userById(s, r.salesId)?.name || '—' },
             { key: 'c', title: '客戶', render: (r) => customerById(s, r.customerId)?.name || '—' },
             { key: 'q', title: '題組', render: (r) => setById(s, r.questionSetId)?.name || '—' },
-            { key: 'st', title: '狀態', width: 110, render: (r) => (r.visitId ? <Chip label={VISIT_STATUS_LABEL[s.visits.find((v) => v.id === r.visitId)?.status || 'draft']} tone="teal" /> : <Txt size={T.small} color={C.text3}>尚未記錄</Txt>) },
+            { key: 'st', title: '狀態', width: 110, render: (r) => (scheduleVisit(s, r) ? <Chip label={VISIT_STATUS_LABEL[scheduleVisit(s, r)?.status || 'draft']} tone="teal" /> : <Txt size={T.small} color={C.text3}>尚未記錄</Txt>) },
           ]}
         />
       </Panel>

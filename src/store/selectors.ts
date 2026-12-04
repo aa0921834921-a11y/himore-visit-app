@@ -32,8 +32,11 @@ export function todaySchedules(s: AppState, userId: string): Schedule[] {
 /** 行程狀態:已完成(連結的拜訪紀錄已入庫或待確認)/已取消/已排定 */
 export function scheduleStatus(s: AppState, x: Schedule): 'done' | 'cancelled' | 'scheduled' {
   if (x.status === 'cancelled') return 'cancelled';
+  const ok = (y?: { status: string }) => !!y && (y.status === 'confirmed' || y.status === 'pending_confirm');
   const v = x.visitId ? s.visits.find((y) => y.id === x.visitId) : undefined;
-  if (v && (v.status === 'confirmed' || v.status === 'pending_confirm')) return 'done';
+  if (ok(v)) return 'done';
+  // 行程上的拜訪編號沒同步到時(例如主管同時改過這個行程),改從拜訪紀錄記的行程找
+  if (s.visits.some((y) => y.scheduleId === x.id && ok(y))) return 'done';
   return 'scheduled';
 }
 
@@ -245,4 +248,9 @@ export function salesCanSee(s: AppState, customerId: string, userId?: string): b
   if (!c) return false;
   if (c.ownerId === userId) return true;
   return s.visits.some((v) => v.customerId === customerId && v.salesId === userId) || s.schedules.some((x) => x.customerId === customerId && x.salesId === userId);
+}
+
+/** 行程對應的拜訪紀錄:先看行程上的拜訪編號,沒有就找記著這個行程的拜訪(取最新) */
+export function scheduleVisit(s: AppState, x: { id: string; visitId?: string }) {
+  return (x.visitId ? s.visits.find((y) => y.id === x.visitId) : undefined) || s.visits.find((y) => y.scheduleId === x.id && y.status !== 'draft');
 }

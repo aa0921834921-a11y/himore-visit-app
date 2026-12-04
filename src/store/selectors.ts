@@ -237,3 +237,12 @@ export function isOnboarded(s: AppState, userId?: string): boolean {
   if (!userId) return s.onboarded;
   return s.onboardedUsers ? s.onboardedUsers.includes(userId) : s.onboarded;
 }
+
+/** 業務看得到的客戶:自己負責的,或主管排給自己拜訪過/排了行程的 */
+export function salesCanSee(s: AppState, customerId: string, userId?: string): boolean {
+  if (!userId) return false;
+  const c = s.customers.find((x) => x.id === customerId);
+  if (!c) return false;
+  if (c.ownerId === userId) return true;
+  return s.visits.some((v) => v.customerId === customerId && v.salesId === userId) || s.schedules.some((x) => x.customerId === customerId && x.salesId === userId);
+}

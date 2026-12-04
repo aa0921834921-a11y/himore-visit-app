@@ -1,6 +1,6 @@
 import type { AppState, CategoryKey, Customer, User, Visit } from '../../types';
 import { CATEGORIES } from '../../store/options';
-import { categoriesOf, currentUser, customerById, purposeOf, questionById, userById } from '../../store/selectors';
+import { categoriesOf, currentUser, customerById, purposeOf, questionById, userById, salesCanSee } from '../../store/selectors';
 import { INSIGHT_LABEL } from '../report';
 import { truncate } from '../../lib/util';
 import type { Period } from './dates';
@@ -21,7 +21,7 @@ export function scopeOf(s: AppState): Scope | null {
   return {
     me,
     isAdmin,
-    customers: isAdmin ? s.customers : s.customers.filter((c) => c.ownerId === me.id),
+    customers: isAdmin ? s.customers : s.customers.filter((c) => salesCanSee(s, c.id, me.id)),
     visits: isAdmin ? s.visits : s.visits.filter((v) => v.salesId === me.id),
   };
 }

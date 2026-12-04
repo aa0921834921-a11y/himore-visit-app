@@ -10,7 +10,7 @@ import { BusinessCardFlow } from '../../components/BusinessCard';
 import { Sheet } from '../../components/Sheet';
 import { SP } from '../../theme';
 import { useAppState, useOnline } from '../../store/store';
-import { avoidItems, currentUser, customerVisitType, lastConfirmedVisit } from '../../store/selectors';
+import { avoidItems, currentUser, customerVisitType, lastConfirmedVisit, salesCanSee } from '../../store/selectors';
 import { fmtDate, fmtDateTime } from '../../lib/util';
 
 // S13 客戶清單(文案 T-S13-01~T-S13-12):只列出自己負責的客戶
@@ -25,7 +25,7 @@ export default function Customers() {
   const [card, setCard] = useState(false);
 
   const list = useMemo(() => {
-    const mine = s.customers.filter((c) => c.ownerId === me?.id);
+    const mine = s.customers.filter((c) => salesCanSee(s, c.id, me?.id));
     const withLast = mine.map((c) => ({ c, last: lastConfirmedVisit(s, c.id) }));
     const filtered = withLast.filter(
       ({ c }) => !q || c.name.includes(q) || c.code.includes(q) || c.contacts.some((x) => x.name.includes(q)),

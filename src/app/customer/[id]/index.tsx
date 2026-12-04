@@ -26,6 +26,7 @@ import {
   purposeOf,
   userById,
   visitKindOf,
+  salesCanSee,
 } from '../../../store/selectors';
 import { addressOf, machinesText, optionsOf } from '../../../store/options';
 import { backfillPrefs, deletePreference, toggleTodo } from '../../../store/actions';
@@ -48,7 +49,7 @@ export default function CustomerDetail() {
   const [editCompany, setEditCompany] = useState(false);
   const c = customerById(s, id);
   if (!c) return null;
-  if (me?.role === 'sales' && c.ownerId !== me.id) {
+  if (me?.role === 'sales' && !salesCanSee(s, c.id, me.id)) {
     return (
       <Screen header={<Header title="客戶檔案" />}>
         <Notice tone="red" text="只能查看自己負責的客戶。" />

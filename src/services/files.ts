@@ -180,6 +180,12 @@ export async function readTextFile(uri: string): Promise<string> {
 // 錄音和附件會「看得到名字卻上傳不了」。所以選好的檔案另外存進 IndexedDB,讀不到暫存網址時改從這裡拿。
 
 const IDB_NAME = 'himore-files';
+// iPhone/iPad(Safari、Chrome 都是同一個核心)的 IndexedDB 存放檔案(Blob)不穩定,
+// 實測會讓網頁當掉、白畫面,所以 iPhone/iPad 不用這個備份
+const IDB_OK =
+  isWeb &&
+  typeof indexedDB !== 'undefined' &&
+  !(typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))));
 const IDB_STORE = 'blobs';
 const KEEP_DAYS = 7;
 
@@ -204,7 +210,7 @@ async function idbDo<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDB
 
 /** 把網頁暫存網址的檔案另存到 IndexedDB(背景執行,失敗不影響使用) */
 export function stashWebBlob(uri?: string) {
-  if (!isWeb || !uri || !uri.startsWith('blob:') || typeof indexedDB === 'undefined') return;
+  if (!IDB_OK || !uri || !uri.startsWith('blob:')) return;
   fetch(uri)
     .then((r) => r.blob())
     .then((blob) => idbDo('readwrite', (s) => s.put({ blob, at: Date.now() }, uri)))
@@ -216,7 +222,7 @@ export async function loadBlob(uri: string): Promise<Blob> {
   try {
     return await (await fetch(uri)).blob();
   } catch (e) {
-    if (!isWeb || typeof indexedDB === 'undefined') throw e;
+    if (!IDB_OK) throw e;
     const rec = (await idbDo('readonly', (s) => s.get(uri))) as { blob: Blob } | undefined;
     if (rec?.blob) return rec.blob;
     throw e;
@@ -225,7 +231,7 @@ export async function loadBlob(uri: string): Promise<Blob> {
 
 /** 清掉 7 天前另存的檔案 */
 export function cleanupWebBlobs() {
-  if (!isWeb || typeof indexedDB === 'undefined') return;
+  if (!IDB_OK) return;
   const limit = Date.now() - KEEP_DAYS * 86400000;
   idb()
     .then((db) => {

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
@@ -90,7 +90,7 @@ export default function SupplementScreen() {
       const opts: ImagePicker.ImagePickerOptions = {
         mediaTypes: ["images"],
         quality: 0.7,
-        allowsMultipleSelection: !camera,
+        allowsMultipleSelection: !camera && !MOBILE_WEB,
         selectionLimit: 10,
       };
       const r = camera
@@ -122,7 +122,9 @@ export default function SupplementScreen() {
   const pickFiles = async () => {
     try {
       const r = await DocumentPicker.getDocumentAsync({
-        multiple: true,
+        // 手機瀏覽器一次選一個:iPhone 在選擇器裡連選多個(尤其要從 iCloud 下載的檔案)時,
+        // 會把背景的網頁關掉重新載入(選到第三個左右畫面閃白、退回去)
+        multiple: !MOBILE_WEB,
         copyToCacheDirectory: true,
       });
       if (r.canceled) return;
@@ -390,6 +392,10 @@ export default function SupplementScreen() {
     </Screen>
   );
 }
+
+/** 手機瀏覽器(iPhone/Android 用網頁開):記憶體少,選檔一次一個 */
+const MOBILE_WEB =
+  Platform.OS === "web" && typeof navigator !== "undefined" && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
 const styles = StyleSheet.create({
   actions: {

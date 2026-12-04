@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { Screen } from '../components/Screen';
 import { Txt } from '../components/ui';
@@ -17,6 +17,11 @@ import type { User } from '../types';
 
 // S01 登入(文案 T-S01-02~T-S01-14)。版面依 GPT 設計稿:官方標誌+發光底座、玻璃登入卡片
 export default function LoginScreen() {
+  // 電腦螢幕:畫面矮(筆電 150% 縮放常只有 650 px 左右高)時,標誌縮小、間距收緊,上下才不會頂滿;
+  // 寬螢幕時表單限制在 440 寬,比例跟手機版一致,不會被拉成扁扁一大塊
+  const win = useWindowDimensions();
+  const k = win.height < 760 ? 0.75 : 1;
+  const formMax = win.width > 700 ? 440 : undefined;
   const s = useAppState();
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
@@ -65,17 +70,18 @@ export default function LoginScreen() {
 
   return (
     <Screen bg="login" contentStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+      <View style={{ width: '100%', maxWidth: formMax, alignSelf: 'center' }}>
       {/* 標誌:官方圖形(上色)浮在發光底座上,下方官方字樣 */}
-      <View style={styles.brand} accessibilityLabel="HI-MORE 智慧業務情報管理平台">
-        <View style={{ alignItems: 'center', justifyContent: 'flex-end', height: 96 }}>
-          <Image source={LOGIN.base} style={styles.base} resizeMode="contain" />
-          <Image source={LOGIN.mark} style={{ width: 70 * LOGIN.markRatio, height: 70, marginBottom: 18 }} />
+      <View style={[styles.brand, k < 1 && { marginTop: SP.md, marginBottom: SP.md }]} accessibilityLabel="HI-MORE 智慧業務情報管理平台">
+        <View style={{ alignItems: 'center', justifyContent: 'flex-end', height: 96 * k }}>
+          <Image source={LOGIN.base} style={[styles.base, { width: 240 * k, height: 240 * k * (157 / 700) }]} resizeMode="contain" />
+          <Image source={LOGIN.mark} style={{ width: 70 * k * LOGIN.markRatio, height: 70 * k, marginBottom: 18 * k }} />
         </View>
-        <Image source={LOGIN.word} style={{ width: 230, height: 230 / LOGIN.wordRatio, marginTop: 10 }} />
-        <Image source={RUI.titleGlow} style={{ width: 280, height: 18, marginTop: 2 }} resizeMode="stretch" />
+        <Image source={LOGIN.word} style={{ width: 230 * k, height: (230 * k) / LOGIN.wordRatio, marginTop: 10 * k }} />
+        <Image source={RUI.titleGlow} style={{ width: 280 * k, height: 18 * k, marginTop: 2 }} resizeMode="stretch" />
         <View style={styles.titleRow}>
           <Image source={LIST.divider} style={styles.side} resizeMode="stretch" />
-          <Txt size={22} weight="800" style={{ letterSpacing: 3 }}>
+          <Txt size={22 * k} weight="800" style={{ letterSpacing: 3 }}>
             智慧業務情報管理平台
           </Txt>
           <Image source={LIST.divider} style={styles.side} resizeMode="stretch" />
@@ -111,13 +117,14 @@ export default function LoginScreen() {
       </Sheet>
 
 
-      <View style={styles.foot}>
+      <View style={[styles.foot, k < 1 && { marginTop: SP.md, marginBottom: SP.sm }]}>
         <Image source={LIST.divider} style={styles.side} resizeMode="stretch" />
         <Image source={LOGIN.shield} style={{ width: 18, height: 18 }} />
         <Txt size={T.small} color={C.text2}>
           僅限哈鏌授權人員使用
         </Txt>
         <Image source={LIST.divider} style={styles.side} resizeMode="stretch" />
+      </View>
       </View>
     </Screen>
   );
